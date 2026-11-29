@@ -14,33 +14,85 @@
     <!-- Camera Punch Hole -->
     <div class="punch-hole-camera"></div>
 
-    <!-- On-screen Edge Hardware Buttons (Vol+, Vol-, Power) -->
+    <!-- Tactile Edge Hardware Controls (Vol+, Vol-, Power) -->
     <div class="edge-hardware-controls" id="edge-controls">
-      <button class="hw-trigger-btn" id="btn-hw-power" title="Питание (Power)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+      <button class="hw-trigger-btn hw-vol-btn" id="btn-hw-volup" title="Громкость + (Power + Vol+ = Recovery)">
+        <span>+</span>
       </button>
-      <button class="hw-trigger-btn" id="btn-hw-volup" title="Громкость + (Vol +)">+</button>
-      <button class="hw-trigger-btn" id="btn-hw-voldown" title="Громкость - (Vol -)">−</button>
+      <button class="hw-trigger-btn hw-vol-btn" id="btn-hw-voldown" title="Громкость − (Power + Vol− = Fastboot)">
+        <span>−</span>
+      </button>
+      <button class="hw-trigger-btn hw-power-btn" id="btn-hw-power" title="Питание (Тап: сон/экран • Удержание: меню / загрузка)">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+      </button>
     </div>
 
-    <!-- Floating HUD Pill to Open PC Station / 4PDA -->
-    <button id="hud-pc-toggle" class="hud-pill-btn">
-      <span class="hud-icon">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-      </span>
-      <span class="hud-label">ПК & 4PDA</span>
+    <!-- Subtle PC & USB Dock Pill (Top Center-Right beside camera or edge) -->
+    <button id="hud-pc-toggle" class="hud-pill-btn" title="Открыть рабочую станцию ПК & 4PDA">
       <span class="usb-indicator-dot connected" id="hud-usb-dot"></span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <span class="hud-label">ПК</span>
     </button>
+
+    <!-- System Notification Toast (Replaces ugly alert popups) -->
+    <div id="sys-toast" class="sys-toast" aria-live="polite">
+      <div class="sys-toast-dot" id="sys-toast-dot"></div>
+      <div class="sys-toast-body">
+        <div class="sys-toast-title" id="sys-toast-title">Система</div>
+        <div class="sys-toast-msg" id="sys-toast-msg"></div>
+      </div>
+    </div>
+
+    <!-- System Modal Dialog (Replaces alert/confirm) -->
+    <div id="sys-dialog-backdrop" class="sys-dialog-backdrop">
+      <div class="sys-dialog-card">
+        <div class="sys-dialog-title" id="sys-dialog-title">Подтверждение</div>
+        <div class="sys-dialog-msg" id="sys-dialog-msg"></div>
+        <div class="sys-dialog-actions" id="sys-dialog-actions">
+          <button class="sys-dialog-btn cancel" id="sys-dialog-cancel">Отмена</button>
+          <button class="sys-dialog-btn confirm" id="sys-dialog-confirm">ОК</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Global Power Menu Overlay (Hold Power) -->
+    <div id="power-menu-overlay" class="power-menu-overlay">
+      <div class="power-menu-sheet">
+        <div class="pm-header">Меню питания • Poco X3 Pro</div>
+        <div class="pm-grid">
+          <button class="pm-btn" id="pm-reboot">
+            <span class="pm-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span>
+            <span>Перезагрузка</span>
+          </button>
+          <button class="pm-btn" id="pm-recovery">
+            <span class="pm-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            <span>Recovery</span>
+          </button>
+          <button class="pm-btn" id="pm-fastboot">
+            <span class="pm-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9l3 3-3 3M13 15h3"/></svg></span>
+            <span>Fastboot</span>
+          </button>
+          <button class="pm-btn danger" id="pm-poweroff">
+            <span class="pm-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></span>
+            <span>Выключить</span>
+          </button>
+        </div>
+        <button class="pm-cancel" id="pm-cancel">Закрыть</button>
+      </div>
+    </div>
 
     <!-- STATE 0: Screen Off (AMOLED Black) -->
     <div id="screen-off" class="screen-view">
-      <div class="off-hint">Экран выключен<br><span>Зажмите кнопку питания [Power] для включения</span></div>
+      <div class="aod-clock" id="aod-clock" style="display:none;">
+        <div class="aod-time" id="aod-time">14:30</div>
+        <div class="aod-date" id="aod-date">понедельник, 29 ноября</div>
+      </div>
+      <div class="off-hint" id="off-hint">Экран выключен<br><span>Нажмите [Power] для включения • Зажмите [Power + Vol−] для Fastboot</span></div>
     </div>
 
-    <!-- STATE 1: Fastboot Mode (100% Fullscreen Authentic Xiaomi Fastboot) -->
+    <!-- STATE 1: Fastboot Mode -->
     <div id="screen-fastboot" class="screen-view">
       <div class="fb-wrapper">
-        <!-- Top Left Phosphor Green Info Console -->
         <div class="fb-console-info">
           <div class="fb-info-title">=&gt; FASTBOOT mode...</div>
           <div class="fb-row"><span>PRODUCT_NAME - </span><b>vayu</b></div>
@@ -48,83 +100,62 @@
           <div class="fb-row"><span>BOOTLOADER - </span><b>vayu-0.2.1-rel</b></div>
           <div class="fb-row"><span>BASEBAND - </span><b>MPSS.HI.4.3.c2-00072</b></div>
           <div class="fb-row"><span>SECURE BOOT - </span><b>yes</b></div>
+          <div class="fb-row"><span>RECOVERY - </span><b id="fb-recovery-state">stock (Mi Recovery)</b></div>
           <div class="fb-row"><span>DEVICE STATE - </span><b id="fb-device-state" class="state-locked">locked</b></div>
         </div>
 
-        <!-- Center: Official Xiaomi Mitu Mascot Vector Repairing Android Bot -->
         <div class="fb-center-visual">
-          <svg class="fb-mitu-svg" viewBox="0 0 200 135" width="220" height="150">
-            <!-- Ground baseline -->
+          <svg class="fb-mitu-svg" viewBox="0 0 200 135" width="210" height="142">
             <line x1="15" y1="120" x2="185" y2="120" stroke="#ff9900" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.4"/>
-            
-            <!-- Fallen Android Bot -->
             <g id="fb-android-bot" transform="translate(102, 78)">
-              <!-- Body -->
               <rect x="0" y="6" width="38" height="28" rx="4" fill="#3ddc84"/>
-              <!-- Exposed internal circuit bay -->
               <rect x="5" y="10" width="28" height="19" rx="2" fill="#1b4d24"/>
               <line x1="9" y1="15" x2="28" y2="15" stroke="#facc15" stroke-width="1.5"/>
               <line x1="9" y1="20" x2="23" y2="20" stroke="#facc15" stroke-width="1.5"/>
               <line x1="14" y1="24" x2="27" y2="24" stroke="#4ade80" stroke-width="1.5"/>
-              <!-- Tilted Android Head -->
               <path d="M40 22 A 15 15 0 0 0 40 7 Z" fill="#3ddc84"/>
               <circle cx="43" cy="13" r="1.5" fill="#000"/>
               <line x1="38" y1="7" x2="45" y2="1" stroke="#3ddc84" stroke-width="1.8" stroke-linecap="round"/>
-              <!-- Limbs -->
               <rect x="-7" y="9" width="5" height="18" rx="2.5" fill="#3ddc84"/>
               <rect x="9" y="34" width="7" height="6" rx="2" fill="#3ddc84"/>
               <rect x="23" y="34" width="7" height="6" rx="2" fill="#3ddc84"/>
             </g>
-
-            <!-- Mitu (Xiaomi Bunny with Ushanka Hat) -->
             <g id="fb-mitu-bunny" transform="translate(32, 22)">
-              <!-- Ears -->
               <path d="M26 14 C 20 -14, 33 -14, 35 14 Z" fill="#ffffff" stroke="#2d5a3f" stroke-width="1.5"/>
               <path d="M28 8 C 26 -5, 31 -5, 33 8 Z" fill="#fca5a5"/>
               <path d="M48 14 C 42 -14, 55 -14, 57 14 Z" fill="#ffffff" stroke="#2d5a3f" stroke-width="1.5"/>
               <path d="M50 8 C 48 -5, 53 -5, 55 8 Z" fill="#fca5a5"/>
-              <!-- Ushanka Hat Flaps -->
               <path d="M16 26 C 9 34, 7 54, 15 62 C 20 66, 24 58, 23 48 Z" fill="#2d5a3f"/>
               <path d="M64 26 C 71 34, 73 54, 65 62 C 60 66, 56 58, 57 48 Z" fill="#2d5a3f"/>
-              <!-- Head -->
               <ellipse cx="40" cy="42" rx="22" ry="19" fill="#ffffff"/>
-              <!-- Ushanka Hat Cap -->
               <path d="M16 30 C 16 14, 64 14, 64 30 C 64 36, 16 36, 16 30 Z" fill="#3b704c"/>
-              <!-- Red Star on Ushanka -->
               <polygon points="40,21 42,27 48,27 43,31 45,37 40,33 35,37 37,31 32,27 38,27" fill="#ef4444"/>
-              <!-- Eyes & Cheeks -->
               <circle cx="33" cy="40" r="2.5" fill="#18181b"/>
               <circle cx="47" cy="40" r="2.5" fill="#18181b"/>
               <circle cx="28" cy="45" r="3.5" fill="#f87171" opacity="0.65"/>
               <circle cx="52" cy="45" r="3.5" fill="#f87171" opacity="0.65"/>
-              <!-- Nose -->
               <path d="M38 45 Q 40 47 42 45" stroke="#18181b" stroke-width="1.5" fill="none"/>
-              <!-- Coat -->
               <path d="M23 58 C 23 54, 57 54, 57 58 L 60 84 C 60 86, 20 86, 20 84 Z" fill="#2d5a3f"/>
               <path d="M20 58 Q 40 66 60 58 Q 40 52 20 58 Z" fill="#ffffff"/>
-              <!-- Arm holding Screwdriver/Soldering tool -->
               <path d="M52 62 L 72 73" stroke="#2d5a3f" stroke-width="6.5" stroke-linecap="round"/>
               <circle cx="72" cy="73" r="4" fill="#ffffff"/>
               <line x1="72" y1="73" x2="94" y2="82" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
-              <!-- Sparks from repair -->
               <circle cx="96" cy="84" r="2" fill="#ffffff"/>
               <line x1="96" y1="84" x2="102" y2="78" stroke="#facc15" stroke-width="1.5"/>
               <line x1="96" y1="84" x2="104" y2="86" stroke="#fb923c" stroke-width="1.5"/>
               <line x1="96" y1="84" x2="95" y2="91" stroke="#f87171" stroke-width="1.5"/>
             </g>
           </svg>
-
-          <!-- Glowing Orange FASTBOOT Stencil Typography -->
           <div class="fb-title">FASTBOOT</div>
         </div>
 
         <div class="fb-footer">
-          <span>Подключите USB к ПК для отправки fastboot команд</span>
+          <span>Подключите ПК (кнопка сверху) для команд fastboot</span>
         </div>
       </div>
     </div>
 
-    <!-- STATE 2: Booting Screen (100% Fullscreen Authentic Boot Animation) -->
+    <!-- STATE 2: Booting Screen -->
     <div id="screen-booting" class="screen-view">
       <div class="boot-unlocked-badge" id="boot-unlocked-icon">
         <svg class="boot-lock-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -134,9 +165,7 @@
         <span class="lock-text">Загрузчик разблокирован</span>
       </div>
 
-      <div class="boot-anim-center" id="boot-anim-center">
-        <!-- Dynamically injected boot logo according to ROM -->
-      </div>
+      <div class="boot-anim-center" id="boot-anim-center"></div>
 
       <div class="boot-footer">
         <div class="boot-dots">
@@ -166,15 +195,38 @@
         <div class="cd-instruction">
           [CRASHDUMP RECOVERY PROCEDURE]<br>
           FAULT REASON: Encrypted data partition incompatible with new ROM.<br>
-          ACTION: Hold [Power] + [Vol -] -> Fastboot -> Boot TWRP -> Wipe -> Format Data 'yes'.
+          ACTION: Hold [Power] + [Vol −] -> Fastboot -> TWRP/OrangeFox -> Wipe -> Format Data 'yes'.
         </div>
       </div>
     </div>
 
-    <!-- STATE 4: Recovery Mode (TWRP or OrangeFox) -->
-    <div id="screen-recovery" class="screen-view theme-twrp">
-      <!-- Recovery Top Bar -->
-      <div class="recovery-topbar" id="recovery-topbar">
+    <!-- STATE 4: Recovery Mode (Stock Mi Recovery 5.0 OR TWRP OR OrangeFox) -->
+    <div id="screen-recovery" class="screen-view theme-stock">
+
+      <!-- Authentic Stock Mi Recovery 5.0 (Shown when custom recovery is NOT installed!) -->
+      <div class="stock-rec-wrapper" id="stock-recovery-view">
+        <div class="stock-rec-header">
+          <div class="stock-mi-badge">MI</div>
+          <div class="stock-rec-title">Mi-Recovery 5.0</div>
+          <div class="stock-rec-sub">Poco X3 Pro (vayu) • Официальное рекавери</div>
+        </div>
+
+        <div class="stock-rec-menu" id="stock-rec-menu">
+          <!-- Dynamically rendered items navigable by touch OR Vol+/Vol-/Power -->
+        </div>
+
+        <div class="stock-rec-log" id="stock-rec-log">
+          Нажмите пункт меню или используйте [Vol+] / [Vol−] и [Power].<br>
+          <span style="color:#94a3b8;">Кастомное рекавери не прошито: установка неофициальных ZIP-прошивок заблокирована.</span>
+        </div>
+
+        <div class="stock-rec-footer">
+          Use Volume keys to navigate, Power key (or tap) to confirm
+        </div>
+      </div>
+
+      <!-- Custom Recovery Top Bar (TWRP / OrangeFox) -->
+      <div class="recovery-topbar custom-rec-only" id="recovery-topbar">
         <div style="display:flex; align-items:center; gap:8px;">
           <button class="rec-top-back-btn" id="rec-top-back-btn" title="Назад в меню">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
@@ -189,7 +241,7 @@
         </div>
         <div class="rec-stats">
           <span id="rec-clock">12:34</span>
-          <span class="rec-temp">42°C</span>
+          <span class="rec-temp" id="rec-temp">42°C</span>
           <div class="sb-battery">
             <span class="sb-bat-pct">98%</span>
             <div class="sb-battery-capsule">
@@ -199,109 +251,59 @@
         </div>
       </div>
 
-      <!-- Recovery Content Area -->
-      <div class="recovery-main-content">
-
-        <!-- Recovery Page: Main 8 Tiles -->
+      <!-- Custom Recovery Content Area -->
+      <div class="recovery-main-content custom-rec-only">
         <div class="rec-page" id="rec-page-main">
           <div class="rec-tiles-grid" id="rec-tiles-grid">
             <button class="rec-tile" data-action="install">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="7 10 12 15 17 10"/>
-                  <line x1="12" y1="15" x2="12" y2="3"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
               <span class="t-title">Install</span>
               <span class="t-sub">Установка ZIP/IMG</span>
             </button>
             <button class="rec-tile" data-action="wipe">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 6h18"/>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                  <line x1="10" y1="11" x2="10" y2="17"/>
-                  <line x1="14" y1="11" x2="14" y2="17"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></span>
               <span class="t-title">Wipe</span>
               <span class="t-sub">Очистка и Format Data</span>
             </button>
             <button class="rec-tile" data-action="backup">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                  <polyline points="17 21 17 13 7 13 7 21"/>
-                  <polyline points="7 3 7 8 15 8"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>
               <span class="t-title">Backup</span>
               <span class="t-sub">Бэкап разделов</span>
             </button>
             <button class="rec-tile" data-action="restore">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="1 4 1 10 7 10"/>
-                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></span>
               <span class="t-title">Restore</span>
               <span class="t-sub">Восстановление</span>
             </button>
             <button class="rec-tile" data-action="mount">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="4" width="20" height="16" rx="2"/>
-                  <line x1="6" y1="12" x2="18" y2="12"/>
-                  <line x1="12" y1="8" x2="12" y2="16"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="12" y1="8" x2="12" y2="16"/></svg></span>
               <span class="t-title">Mount</span>
               <span class="t-sub">Монтирование разделов</span>
             </button>
             <button class="rec-tile" data-action="settings">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="3"/>
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
               <span class="t-title">Settings</span>
               <span class="t-sub">Настройки рекавери</span>
             </button>
             <button class="rec-tile" data-action="advanced">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
               <span class="t-title">Advanced</span>
               <span class="t-sub">Терминал и утилиты</span>
             </button>
             <button class="rec-tile" data-action="reboot">
-              <span class="t-icon">
-                <svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
-                  <line x1="12" y1="2" x2="12" y2="12"/>
-                </svg>
-              </span>
+              <span class="t-icon"><svg class="rec-tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></span>
               <span class="t-title">Reboot</span>
               <span class="t-sub">Перезагрузка</span>
             </button>
           </div>
         </div>
 
-        <!-- Recovery Page: File Selector -->
         <div class="rec-page" id="rec-page-install" style="display:none;">
           <div class="rec-page-header">Select Zip or Image from /sdcard</div>
-          <div class="rec-file-tree" id="rec-file-tree">
-            <!-- Dynamically populated files -->
-          </div>
+          <div class="rec-file-tree" id="rec-file-tree"></div>
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Confirm Flash (Swipe to Flash) -->
         <div class="rec-page" id="rec-page-confirm" style="display:none;">
           <div class="rec-page-header" id="confirm-file-title">Install Zip</div>
           <div class="confirm-box">
@@ -320,7 +322,6 @@
           <button class="rec-nav-back" data-back="install">◀ Назад к списку файлов</button>
         </div>
 
-        <!-- Recovery Page: Live Flashing Console -->
         <div class="rec-page" id="rec-page-console" style="display:none;">
           <div class="rec-page-header">Executing Update Script</div>
           <div class="rec-log-console" id="rec-log-console"></div>
@@ -330,7 +331,6 @@
           </div>
         </div>
 
-        <!-- Recovery Page: Wipe / Format Data -->
         <div class="rec-page" id="rec-page-wipe" style="display:none;">
           <div class="rec-page-header">Wipe (Очистка)</div>
           <div class="wipe-actions">
@@ -346,7 +346,6 @@
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Backup -->
         <div class="rec-page" id="rec-page-backup" style="display:none;">
           <div class="rec-page-header">Backup Partitions (Nandroid)</div>
           <div style="background:#161922; border:1px solid #283040; border-radius:10px; padding:12px; margin-bottom:12px; font-size:12px;">
@@ -360,7 +359,6 @@
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Restore -->
         <div class="rec-page" id="rec-page-restore" style="display:none;">
           <div class="rec-page-header">Restore Backup (Восстановление)</div>
           <div style="background:#161922; border:1px solid #283040; border-radius:10px; padding:12px; margin-bottom:12px; font-size:12px;">
@@ -372,7 +370,6 @@
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Mount -->
         <div class="rec-page" id="rec-page-mount" style="display:none;">
           <div class="rec-page-header">Mount Partitions (Монтирование)</div>
           <div style="background:#161922; border:1px solid #283040; border-radius:10px; padding:12px; margin-bottom:12px; font-size:12px;">
@@ -385,7 +382,6 @@
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Settings -->
         <div class="rec-page" id="rec-page-settings" style="display:none;">
           <div class="rec-page-header">Recovery Settings (Настройки рекавери)</div>
           <div style="background:#161922; border:1px solid #283040; border-radius:10px; padding:12px; margin-bottom:12px; font-size:12px; display:flex; flex-direction:column; gap:10px;">
@@ -397,18 +393,16 @@
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Advanced -->
         <div class="rec-page" id="rec-page-advanced" style="display:none;">
           <div class="rec-page-header">Advanced Tools (Расширенные инструменты)</div>
           <div class="reboot-grid">
-            <button class="rec-big-btn" id="btn-adv-terminal">Terminal (командная строка sh)</button>
-            <button class="rec-big-btn" id="btn-adv-fix-permissions">Восстановить SELinux-контексты</button>
+            <button class="rec-big-btn" id="btn-adv-terminal">Terminal (Командная строка sh)</button>
+            <button class="rec-big-btn" id="btn-adv-fix-permissions">Восстановить SELinux контексты</button>
             <button class="rec-big-btn" id="btn-adv-copy-log">Скопировать лог прошивки в /sdcard</button>
           </div>
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
-        <!-- Recovery Page: Reboot -->
         <div class="rec-page" id="rec-page-reboot" style="display:none;">
           <div class="rec-page-header">Reboot Menu (Перезагрузка)</div>
           <div class="reboot-grid">
@@ -419,56 +413,45 @@
           </div>
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
-
       </div>
 
-      <!-- Recovery Bottom Navigation Bar (Authentic TWRP 3.7 / OrangeFox) -->
-      <div class="recovery-navbar" id="recovery-navbar">
+      <!-- Custom Recovery Bottom Navigation Bar -->
+      <div class="recovery-navbar custom-rec-only" id="recovery-navbar">
         <button class="rec-nav-btn rec-btn-back" id="rec-bottom-back" title="Назад">
-          <span class="rec-nav-icon">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
-          </span>
+          <span class="rec-nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></span>
           <span class="rec-nav-label">Back</span>
         </button>
         <button class="rec-nav-btn" id="rec-bottom-home" title="Главное меню">
-          <span class="rec-nav-icon">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-          </span>
+          <span class="rec-nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
           <span class="rec-nav-label">Home</span>
         </button>
         <button class="rec-nav-btn" id="rec-bottom-console" title="Консоль / Лог">
-          <span class="rec-nav-icon">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          </span>
+          <span class="rec-nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span>
           <span class="rec-nav-label">Log</span>
         </button>
         <button class="rec-nav-btn" id="rec-bottom-reboot" title="Перезагрузка">
-          <span class="rec-nav-icon">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-          </span>
+          <span class="rec-nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></span>
           <span class="rec-nav-label">Reboot</span>
         </button>
       </div>
     </div>
 
-    <!-- STATE 5: Active Operating System (100% Fullscreen Interactive Android OS!) -->
+    <!-- STATE 5: Active Operating System -->
     <div id="screen-os" class="screen-view" data-os="hyperos">
-      <!-- Fullscreen Status Bar -->
-      <div class="os-statusbar" id="os-statusbar">
-        <span class="os-time" id="os-clock">14:30</span>
+      <!-- Authentic OS Status Bar (Tap to open Quick Settings Shade!) -->
+      <div class="os-statusbar" id="os-statusbar" title="Нажмите или свайпните вниз для шторки">
+        <div class="os-sb-left">
+          <span class="os-time" id="os-clock">14:30</span>
+          <span class="os-sb-carrier" id="os-sb-carrier">Tele2</span>
+        </div>
         <div class="os-icons">
-          <span class="root-badge ksu-badge" id="os-ksu-badge" title="KernelSU">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-          </span>
-          <span class="root-badge magisk-badge" id="os-magisk-badge" title="Magisk">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14c1.5 1.6 5.5 1.6 7 0"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>
-          </span>
-          <span class="fps-badge" id="os-fps-badge">120</span>
-          
-          <!-- Authentic Android 5G Signal Bars -->
-          <div class="sb-cellular" title="Мобильная сеть 5G">
+          <span class="root-badge ksu-badge" id="os-ksu-badge">KSU</span>
+          <span class="root-badge magisk-badge" id="os-magisk-badge">SU</span>
+          <span class="fps-badge" id="os-fps-badge">120Hz</span>
+
+          <div class="sb-cellular" id="os-sb-cellular" title="Мобильная сеть 5G">
             <span class="sb-net-type">5G</span>
-            <svg class="sb-svg-bars" width="15" height="11" viewBox="0 0 15 11" fill="currentColor">
+            <svg class="sb-svg-bars" width="14" height="10" viewBox="0 0 15 11" fill="currentColor">
               <rect x="0" y="8" width="2.5" height="3" rx="0.5"/>
               <rect x="4" y="5.5" width="2.5" height="5.5" rx="0.5"/>
               <rect x="8" y="3" width="2.5" height="8" rx="0.5"/>
@@ -476,14 +459,12 @@
             </svg>
           </div>
 
-          <!-- Authentic Wi-Fi Arc -->
-          <div class="sb-wifi" title="Wi-Fi 6">
-            <svg class="sb-svg-wifi" width="15" height="11" viewBox="0 0 24 24" fill="currentColor">
+          <div class="sb-wifi" id="os-sb-wifi" title="Wi-Fi">
+            <svg class="sb-svg-wifi" width="14" height="10" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4zm0 3.5c3.55 0 6.77 1.41 9.14 3.71L12 18.29 2.86 11.21C5.23 8.91 8.45 7.5 12 7.5z"/>
             </svg>
           </div>
 
-          <!-- Authentic Battery Capsule with Level -->
           <div class="sb-battery" id="os-bat-container" title="Батарея">
             <span class="sb-bat-pct" id="os-bat-text">98%</span>
             <div class="sb-battery-capsule">
@@ -493,17 +474,66 @@
         </div>
       </div>
 
-      <!-- OS Launcher Desktop -->
-      <div class="os-launcher" id="os-launcher">
-        <!-- OS Specific Header Area (Dynamic Widget) -->
-        <div class="os-hero-widget" id="os-hero-widget">
-          <!-- Dynamically injected per OS: Pixel At a Glance, HyperOS Clock, crDroid Gaming HUD, Kali Terminal -->
+      <!-- Authentic OS Quick Settings & Notifications Shade -->
+      <div class="os-qs-shade" id="os-qs-shade">
+        <div class="qs-panel" id="qs-panel">
+          <div class="qs-top-row">
+            <div class="qs-clock-meta">
+              <span class="qs-big-time" id="qs-big-time">14:30</span>
+              <span class="qs-date-small" id="qs-date-small">понедельник, 29 ноября</span>
+            </div>
+            <div class="qs-top-actions">
+              <button class="qs-mini-btn" id="qs-btn-power" title="Меню питания">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+              </button>
+              <button class="qs-mini-btn" id="qs-btn-settings" title="Настройки">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
+              <button class="qs-mini-btn" id="qs-btn-close" title="Свернуть">✕</button>
+            </div>
+          </div>
+
+          <div class="qs-brightness-row">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <input type="range" id="qs-brightness-slider" min="35" max="100" value="90">
+          </div>
+
+          <div class="qs-tiles-grid" id="qs-tiles-grid"></div>
+
+          <div class="qs-notif-header">
+            <span>Уведомления</span>
+            <button class="qs-clear-btn" id="qs-clear-notifs">Очистить</button>
+          </div>
+          <div class="qs-notif-list" id="qs-notif-list"></div>
+
+          <div class="qs-handle-bar" id="qs-handle-close"><i></i></div>
+        </div>
+      </div>
+
+      <!-- Authentic OS Lockscreen -->
+      <div class="os-lockscreen" id="os-lockscreen">
+        <div class="ls-top-info">
+          <div class="ls-lock-badge" id="ls-lock-status">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div class="ls-clock" id="ls-clock">14:30</div>
+          <div class="ls-date" id="ls-date">понедельник, 29 ноября</div>
         </div>
 
-        <!-- Grid of Installed Apps -->
-        <div class="os-app-grid" id="os-app-grid">
-          <!-- Populated dynamically based on installed ROM, Kernel & Root mods -->
+        <div class="ls-notif-preview" id="ls-notif-preview"></div>
+
+        <div class="ls-bottom">
+          <button class="ls-fp-btn" id="ls-unlock-btn" title="Нажмите для разблокировки">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 11a3 3 0 0 1 3 3c0 3-1 5-1 6"/><path d="M8.5 21c.5-1.5 1-3.5 1-7a2.5 2.5 0 0 1 5 0"/><path d="M6 18c.5-2 1-4 1-7a5 5 0 0 1 10 0"/><path d="M4.5 12a7.5 7.5 0 0 1 15 0"/></svg>
+          </button>
+          <div class="ls-hint">Нажмите на отпечаток или свайпните вверх</div>
         </div>
+      </div>
+
+      <!-- OS Launcher Desktop -->
+      <div class="os-launcher" id="os-launcher">
+        <div class="os-hero-widget" id="os-hero-widget"></div>
+        <div class="os-app-grid" id="os-app-grid"></div>
 
         <!-- Google Pixel Search Pill (Visible in PixelOS) -->
         <div class="pixel-search-bar" id="pixel-search-bar" style="display:none;">
@@ -519,28 +549,28 @@
         <div class="os-dock-bar" id="os-dock-bar">
           <div class="dock-icon" data-open="phone-app" title="Телефон">
             <div class="dock-squircle phone-bg">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
             </div>
           </div>
           <div class="dock-icon" data-open="termux" title="Termux">
             <div class="dock-squircle termux-bg">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="20" height="18" rx="4" fill="#0c0e12" stroke="#22c55e" stroke-width="1.5"/><path d="M7 8l4 4-4 4" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="13" y1="16" x2="18" y2="16" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/></svg>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 8 10 12 5 16"/><line x1="12" y1="16" x2="19" y2="16"/></svg>
             </div>
           </div>
           <div class="dock-icon" data-open="bank" title="СберБанк">
             <div class="dock-squircle sber-bg">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#15803d" stroke="#22c55e" stroke-width="1.5"/><path d="M8 12.5l2.5 2.5 5.5-5.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 5-5"/></svg>
             </div>
           </div>
           <div class="dock-icon" data-open="settings" title="Настройки">
             <div class="dock-squircle settings-bg">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             </div>
           </div>
         </div>
 
-        <!-- Gesture navigation bar (HyperOS / Pixel / Evolution X) -->
-        <div class="os-gesture-bar" id="os-gesture-bar"><i></i></div>
+        <!-- Gesture navigation bar (Tap: Home, Swipe/Hold: Recents) -->
+        <div class="os-gesture-bar" id="os-gesture-bar" title="Тап: домой • Свайп вверх: недавние"><i></i></div>
 
         <!-- Android Navigation Bar (3-Button Navigation) -->
         <div class="os-nav-bar" id="os-nav-bar">
@@ -556,6 +586,16 @@
         </div>
       </div>
 
+      <!-- Working Recents Switcher -->
+      <div class="os-recents-view" id="os-recents-view">
+        <div class="recents-head">
+          <span>Недавние приложения</span>
+          <button class="recents-clear-btn" id="btn-recents-clear">Очистить всё</button>
+        </div>
+        <div class="recents-cards" id="recents-cards"></div>
+        <button class="recents-close-btn" id="btn-recents-close">На рабочий стол</button>
+      </div>
+
       <!-- In-OS Fullscreen App Window -->
       <div class="os-app-window" id="os-app-window" data-os="hyperos">
         <div class="app-window-header">
@@ -565,11 +605,12 @@
             </button>
             <span class="app-window-title" id="app-window-title">Приложение</span>
           </div>
-          <button class="app-close-btn" id="app-window-close" aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          <div class="app-header-right">
+            <button class="app-recents-mini" id="app-window-recents" title="Недавние"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+            <button class="app-close-btn" id="app-window-close" aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          </div>
         </div>
-        <div class="app-window-content" id="app-window-content">
-          <!-- Dynamic App Content -->
-        </div>
+        <div class="app-window-content" id="app-window-content"></div>
       </div>
 
       <!-- Superuser Prompt Dialog (KernelSU / Magisk) -->
@@ -580,7 +621,7 @@
           </svg>
         </div>
         <div class="su-title" id="su-prompt-title">KernelSU Superuser Request</div>
-        <div class="su-desc" id="su-prompt-desc">Приложение <b>Termux (CLI)</b> запрашивает root доступ через системный вызов ядра!</div>
+        <div class="su-desc" id="su-prompt-desc">Приложение <b>Termux (CLI)</b> запрашивает root доступ!</div>
         <div class="su-countdown" id="su-countdown">Таймаут: 10с</div>
         <div class="su-actions">
           <button class="su-btn deny" id="su-btn-deny">Отказать</button>
@@ -596,17 +637,24 @@
     <div class="pc-modal-frame">
       <div class="pc-modal-header">
         <div class="pc-modal-title">
-          <span>Рабочая станция мододела (Fastboot / ADB / 4PDA)</span>
+          <div class="pc-title-left">
+            <span class="pc-status-led" id="pc-status-led"></span>
+            <span>Рабочая станция мододела</span>
+            <span class="pc-device-chip" id="pc-device-chip">OS • Stock Recovery • Locked</span>
+          </div>
+          <div class="pc-title-actions">
+            <button class="pc-reset-btn" id="btn-reset-save" title="Сбросить прогресс к заводскому состоянию">Сброс игры</button>
+            <button class="pc-close-btn" id="btn-close-pc">К смартфону</button>
+          </div>
         </div>
         <div class="pc-tabs">
-          <button class="pc-tab-btn active" data-tab="terminal">Консоль Fastboot/ADB</button>
-          <button class="pc-tab-btn" data-tab="forum">Форум 4PDA (Кастомы)</button>
-          <button class="pc-tab-btn" data-tab="kernels">Ядра & KernelSU</button>
+          <button class="pc-tab-btn active" data-tab="terminal">Терминал Fastboot/ADB</button>
+          <button class="pc-tab-btn" data-tab="forum">4PDA • Прошивки & Рекавери</button>
+          <button class="pc-tab-btn" data-tab="kernels">Ядра & Root</button>
           <button class="pc-tab-btn" data-tab="modules">Модули</button>
           <button class="pc-tab-btn" data-tab="miflash">Mi Flash Tool</button>
           <button class="pc-tab-btn" data-tab="quests">Квесты</button>
         </div>
-        <button class="pc-close-btn" id="btn-close-pc">Закрыть (к смартфону)</button>
       </div>
 
       <div class="pc-modal-body">
@@ -614,12 +662,15 @@
         <!-- TAB 1: Fastboot / ADB Terminal -->
         <div class="pc-tab-view active" id="tab-terminal">
           <div class="term-screen">
-            <div class="term-log" id="pc-terminal-log">
-              <p class="t-line info">Android Fastboot & ADB Flashing Toolkit [Version 34.0.5]</p>
-              <p class="t-line info">Готово к работе. Введите 'help' для списка команд.</p>
+            <div class="term-hint-strip" id="term-hint-strip">
+              Состояние: телефон в системе • Для прошивки переведите в Fastboot ([Power + Vol−])
             </div>
-            <div class="term-quick-bar">
-              <span class="q-label">Команды:</span>
+            <div class="term-log" id="pc-terminal-log">
+              <p class="t-line info">Android Platform-Tools [Fastboot & ADB 34.0.5]</p>
+              <p class="t-line info">Введите 'help' или используйте быстрые команды ниже.</p>
+            </div>
+            <div class="term-quick-bar" id="term-quick-bar">
+              <span class="q-label">Быстро:</span>
               <button class="q-btn" data-cmd="fastboot devices">fastboot devices</button>
               <button class="q-btn" data-cmd="fastboot oem unlock">fastboot oem unlock</button>
               <button class="q-btn" data-cmd="fastboot flash recovery twrp_3.7.0.img">flash twrp</button>
@@ -627,22 +678,23 @@
               <button class="q-btn" data-cmd="fastboot flash boot boot_ksu.img">flash KernelSU</button>
               <button class="q-btn" data-cmd="fastboot reboot recovery">reboot recovery</button>
               <button class="q-btn" data-cmd="adb push files">adb push files</button>
+              <button class="q-btn" data-cmd="adb reboot bootloader">adb reboot bootloader</button>
               <button class="q-btn" data-cmd="fastboot reboot">fastboot reboot</button>
             </div>
             <div class="term-input-line">
               <span class="t-prompt">C:\platform-tools&gt;</span>
               <input type="text" id="pc-terminal-input" class="t-input" placeholder="например: fastboot oem unlock" autocomplete="off" spellcheck="false">
-              <button id="pc-terminal-send" class="t-send">Отправить</button>
+              <button id="pc-terminal-send" class="t-send">Выполнить ↵</button>
             </div>
           </div>
         </div>
 
-        <!-- TAB 2: 4PDA Forum (ROMs) -->
+        <!-- TAB 2: 4PDA Forum (ROMs & Recoveries) -->
         <div class="pc-tab-view" id="tab-forum">
           <div class="forum-scroller">
             <div class="forum-topic-head">
               <h2>4PDA &gt; Android &gt; Прошивки &gt; Poco X3 Pro (vayu)</h2>
-              <p>Официальные и кастомные прошивки Android 14, ядра и системный моддинг.</p>
+              <p>Сначала разблокируйте загрузчик и прошейте кастомное рекавери, затем ставьте прошивку и делайте Format Data.</p>
             </div>
 
             <div class="forum-post-card">
@@ -652,70 +704,13 @@
                 <span class="fp-rank">Куратор темы</span>
               </div>
               <div class="fp-body">
-                <h3>Кастомные прошивки (Выбор сообщества):</h3>
-                <div class="dl-items-list">
-                  <div class="dl-row">
-                    <span class="dl-badge zip">ZIP</span>
-                    <div class="dl-desc">
-                      <b>PixelOS Android 14 (vayu)</b>
-                      <span>Чистый Pixel Experience, Monet UI, Google Фото безлимит</span>
-                    </div>
-                    <button class="btn-download" data-file="PixelOS_vayu_A14.zip">Скачать</button>
-                  </div>
-
-                  <div class="dl-row">
-                    <span class="dl-badge zip">ZIP</span>
-                    <div class="dl-desc">
-                      <b>LineageOS 21 (AOSP 14)</b>
-                      <span>Легковесный AOSP без сервисов Google и слежки, максимальная батарея</span>
-                    </div>
-                    <button class="btn-download" data-file="LineageOS_21_official.zip">Скачать</button>
-                  </div>
-
-                  <div class="dl-row">
-                    <span class="dl-badge zip">ZIP</span>
-                    <div class="dl-desc">
-                      <b>crDroid 10.5 (Gaming Edition)</b>
-                      <span>Игровой кастом: оверклок CPU, разгон 120Hz экрана, анти-троттлинг</span>
-                    </div>
-                    <button class="btn-download" data-file="crDroid_v10_gaming.zip">Скачать</button>
-                  </div>
-
-                  <div class="dl-row">
-                    <span class="dl-badge zip">ZIP</span>
-                    <div class="dl-desc">
-                      <b>Evolution X 8.5 (The Customizer)</b>
-                      <span>Ультра-кастомизация: кастомные анимации, шторка, стили часов AOD</span>
-                    </div>
-                    <button class="btn-download" data-file="EvolutionX_8.5_vayu.zip">Скачать</button>
-                  </div>
-
-                  <div class="dl-row">
-                    <span class="dl-badge zip">ZIP</span>
-                    <div class="dl-desc">
-                      <b>Kali NetHunter OS (Hacker Edition)</b>
-                      <span>Дистрибутив для этичного хакинга: мониторинг Wi-Fi, Nmap, Metasploit</span>
-                    </div>
-                    <button class="btn-download" data-file="Kali_NetHunter_vayu.zip">Скачать</button>
-                  </div>
-
-                  <div class="dl-row">
-                    <span class="dl-badge tgz">TGZ</span>
-                    <div class="dl-desc">
-                      <b>Stock HyperOS / MIUI 14 (Fastboot TGZ)</b>
-                      <span>Официальная заводская прошивка для раскирпичивания через Mi Flash</span>
-                    </div>
-                    <button class="btn-download" data-file="HyperOS_Stock_Fastboot.tgz">Скачать</button>
-                  </div>
-                </div>
-
-                <h3>Образы рекавери для Fastboot:</h3>
+                <h3>1. Кастомные рекавери (прошиваются через Fastboot):</h3>
                 <div class="dl-items-list">
                   <div class="dl-row">
                     <span class="dl-badge img">IMG</span>
                     <div class="dl-desc">
                       <b>TWRP Recovery 3.7.0.img</b>
-                      <span>Классическое рекавери TeamWin</span>
+                      <span>Классическое рекавери TeamWin с поддержкой Format Data и ZIP</span>
                     </div>
                     <button class="btn-download" data-file="twrp_3.7.0.img">Скачать</button>
                   </div>
@@ -724,9 +719,66 @@
                     <span class="dl-badge img">IMG</span>
                     <div class="dl-desc">
                       <b>OrangeFox Recovery R11.1.img</b>
-                      <span>Оранжевый интерфейс, поддержка паролей, встроенный Aroma-движок</span>
+                      <span>Оранжевый интерфейс, расширенный файловый менеджер</span>
                     </div>
                     <button class="btn-download" data-file="orangefox_R11.1.img">Скачать</button>
+                  </div>
+                </div>
+
+                <h3>2. Кастомные прошивки (Android 14):</h3>
+                <div class="dl-items-list">
+                  <div class="dl-row">
+                    <span class="dl-badge zip">ZIP</span>
+                    <div class="dl-desc">
+                      <b>PixelOS Android 14 (vayu)</b>
+                      <span>Чистый Pixel, Material You, безлимит Google Фото</span>
+                    </div>
+                    <button class="btn-download" data-file="PixelOS_vayu_A14.zip">Скачать</button>
+                  </div>
+
+                  <div class="dl-row">
+                    <span class="dl-badge zip">ZIP</span>
+                    <div class="dl-desc">
+                      <b>LineageOS 21 (AOSP 14)</b>
+                      <span>Чистый AOSP без Google-сервисов, подсистема Trust и максимум автономности</span>
+                    </div>
+                    <button class="btn-download" data-file="LineageOS_21_official.zip">Скачать</button>
+                  </div>
+
+                  <div class="dl-row">
+                    <span class="dl-badge zip">ZIP</span>
+                    <div class="dl-desc">
+                      <b>crDroid 10.5 (Gaming Edition)</b>
+                      <span>Фиксация 120 Гц, минимум фоновых служб, высокая стабильность FPS</span>
+                    </div>
+                    <button class="btn-download" data-file="crDroid_v10_gaming.zip">Скачать</button>
+                  </div>
+
+                  <div class="dl-row">
+                    <span class="dl-badge zip">ZIP</span>
+                    <div class="dl-desc">
+                      <b>Evolution X 8.5 (The Evolver)</b>
+                      <span>Тонкая кастомизация интерфейса, анимаций и статус-бара</span>
+                    </div>
+                    <button class="btn-download" data-file="EvolutionX_8.5_vayu.zip">Скачать</button>
+                  </div>
+
+                  <div class="dl-row">
+                    <span class="dl-badge zip">ZIP</span>
+                    <div class="dl-desc">
+                      <b>Kali NetHunter OS (vayu)</b>
+                      <span>Пентест-окружение Kali chroot, Nmap, Metasploit, монитор Wi-Fi</span>
+                    </div>
+                    <button class="btn-download" data-file="Kali_NetHunter_vayu.zip">Скачать</button>
+                  </div>
+
+                  <div class="dl-row">
+                    <span class="dl-badge tgz">TGZ</span>
+                    <div class="dl-desc">
+                      <b>Stock HyperOS 1.0 (Fastboot TGZ)</b>
+                      <span>Заводская прошивка со стоковым Mi Recovery для Mi Flash</span>
+                    </div>
+                    <button class="btn-download" data-file="HyperOS_Stock_Fastboot.tgz">Скачать</button>
                   </div>
                 </div>
               </div>
@@ -738,8 +790,8 @@
         <div class="pc-tab-view" id="tab-kernels">
           <div class="forum-scroller">
             <div class="forum-topic-head">
-              <h2>Кастомные ядра и KernelSU (Встроенный Root в ядро Linux)</h2>
-              <p>KernelSU работает на уровне ядра и невидим для защит банков и SafetyNet!</p>
+              <h2>Кастомные ядра и Root (KernelSU / Magisk)</h2>
+              <p>KernelSU встраивается прямо в ядро и изолирует root от банковских приложений.</p>
             </div>
 
             <div class="dl-items-list">
@@ -747,7 +799,7 @@
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
                   <b>NoGravityKernel v5.2 (KernelSU Native)</b>
-                  <span>Легендарное ядро с аппаратной поддержкой KernelSU v0.9.5 + разгон GPU</span>
+                  <span>Ядро со встроенным KernelSU v0.9.5 и сбалансированным разгоном GPU</span>
                 </div>
                 <button class="btn-download" data-file="NGK_KernelSU_v5.2.zip">Скачать</button>
               </div>
@@ -756,7 +808,7 @@
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
                   <b>StormBreaker Kernel v9 (Overclock 3.2GHz + KSU)</b>
-                  <span>Экстремальный разгон частот процессора и фиксация 120 FPS</span>
+                  <span>Экстремальный разгон Prime-ядра до 3.2 ГГц и GPU до 825 МГц + KSU</span>
                 </div>
                 <button class="btn-download" data-file="StormBreaker_KernelSU_v9.zip">Скачать</button>
               </div>
@@ -765,7 +817,7 @@
                 <span class="dl-badge apk">APK</span>
                 <div class="dl-desc">
                   <b>KernelSU Manager APK (v0.9.5)</b>
-                  <span>Менеджер суперпользователя и модулей для ядер с KernelSU</span>
+                  <span>Менеджер прав суперпользователя и Unmount Root</span>
                 </div>
                 <button class="btn-download" data-file="KernelSU_Manager.apk">Скачать</button>
               </div>
@@ -774,7 +826,7 @@
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
                   <b>Magisk v27.0.zip</b>
-                  <span>Классический root через патч ramdisk (Legacy)</span>
+                  <span>Классический root через патч boot/ramdisk + Zygisk</span>
                 </div>
                 <button class="btn-download" data-file="Magisk_v27.0.zip">Скачать</button>
               </div>
@@ -782,20 +834,20 @@
           </div>
         </div>
 
-        <!-- TAB 4: Modules (KernelSU / Magisk / LSPosed) -->
+        <!-- TAB 4: Modules -->
         <div class="pc-tab-view" id="tab-modules">
           <div class="forum-scroller">
             <div class="forum-topic-head">
-              <h2>Каталог модулей для KernelSU & Magisk</h2>
-              <p>Прошивайте модули в TWRP / OrangeFox или устанавливайте через менеджер.</p>
+              <h2>Модули для KernelSU и Magisk</h2>
+              <p>Для работы модулей необходим Root (ядро KernelSU или Magisk).</p>
             </div>
 
             <div class="dl-items-list">
               <div class="dl-row">
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
-                  <b>Play Integrity Fix v16.0 (Модуль)</b>
-                  <span>Спуфинг отпечатка Pixel 8 Pro для обхода проверок MEETS_DEVICE_INTEGRITY</span>
+                  <b>Play Integrity Fix v16.0</b>
+                  <span>Спуфинг отпечатка устройства для прохождения MEETS_DEVICE_INTEGRITY</span>
                 </div>
                 <button class="btn-download" data-file="PlayIntegrityFix_v16.zip">Скачать</button>
               </div>
@@ -804,7 +856,7 @@
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
                   <b>Shamiko v1.0.1 (Zygisk Hide)</b>
-                  <span>Полное скрытие root-прав от банков и античита</span>
+                  <span>Скрытие root-прав от банков и античитов</span>
                 </div>
                 <button class="btn-download" data-file="Shamiko_v1.0.1.zip">Скачать</button>
               </div>
@@ -813,7 +865,7 @@
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
                   <b>ViPER4Android FX Redesign</b>
-                  <span>Студийный эквалайзер, мощный бас и улучшение звука динамиков</span>
+                  <span>Продвинутый DSP-эквалайзер и усиление звука</span>
                 </div>
                 <button class="btn-download" data-file="ViPER4Android_FX.zip">Скачать</button>
               </div>
@@ -822,7 +874,7 @@
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
                   <b>LSPosed Framework (Zygisk Release)</b>
-                  <span>Фреймворк для перехвата методов Java-приложений</span>
+                  <span>Фреймворк Xposed-модулей на современном Zygisk/KSU</span>
                 </div>
                 <button class="btn-download" data-file="LSPosed_v1.9.2.zip">Скачать</button>
               </div>
@@ -830,8 +882,8 @@
               <div class="dl-row">
                 <span class="dl-badge zip">ZIP</span>
                 <div class="dl-desc">
-                  <b>PUBG 120 FPS Unlocker (Модуль)</b>
-                  <span>Спуфинг ROG Phone 8 для разблокировки режима 120 кадров/сек</span>
+                  <b>PUBG 120 FPS Unlocker</b>
+                  <span>Подмена модели на ROG Phone 8 для разблокировки 120 FPS</span>
                 </div>
                 <button class="btn-download" data-file="Game_120FPS_Unlocker.zip">Скачать</button>
               </div>
@@ -845,7 +897,7 @@
             <div class="mf-bar-top">
               <input type="text" readonly value="C:\Firmware\HyperOS_Stock_Fastboot" class="mf-dir-input">
               <button class="mf-action-btn" id="btn-mf-refresh">Refresh</button>
-              <button class="mf-action-btn primary" id="btn-mf-flash">Flash (Прошить)</button>
+              <button class="mf-action-btn primary" id="btn-mf-flash">Flash (Откат)</button>
             </div>
             <div class="mf-table-box">
               <table class="mf-table">
@@ -864,8 +916,8 @@
               </table>
             </div>
             <div class="mf-options">
-              <label><input type="radio" name="mf-opt" value="clean" checked> Clean all (Чистая перепрошивка)</label>
-              <label><input type="radio" name="mf-opt" value="lock"> Clean all and lock (Заблокировать загрузчик)</label>
+              <label><input type="radio" name="mf-opt" value="clean" checked> Clean all (Чистый откат + сток рекавери)</label>
+              <label><input type="radio" name="mf-opt" value="lock"> Clean all and lock (Сток + заблокировать загрузчик)</label>
             </div>
           </div>
         </div>
@@ -873,11 +925,9 @@
         <!-- TAB 6: Quests & Progression -->
         <div class="pc-tab-view" id="tab-quests">
           <div class="quests-container">
-            <h3>Путь мододела — квесты 4PDA</h3>
-            <p class="q-subtitle">Выполняйте задания, чтобы прокачать статус от «Новичка» до «Легенды ветки vayu»!</p>
-            <div class="quests-scroll" id="quests-scroll">
-              <!-- Dynamically populated quest cards -->
-            </div>
+            <h3>Путь Мододела (Квесты 4PDA)</h3>
+            <p class="q-subtitle">От заводского Poco X3 Pro со стоковым Mi Recovery до легенды ветки.</p>
+            <div class="quests-scroll" id="quests-scroll"></div>
           </div>
         </div>
 
