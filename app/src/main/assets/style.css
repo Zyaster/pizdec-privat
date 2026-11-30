@@ -925,6 +925,54 @@ html, body {
   touch-action: none;
 }
 
+.rec-prog-wrap {
+  width: 100%;
+  height: 7px;
+  background: #141820;
+  border: 1px solid #283040;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.rec-prog-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #0ea5e9, #22c55e);
+  transition: width 0.14s ease;
+}
+
+.rec-term-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0d1117;
+  border: 1px solid #283040;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.rec-term-input-row input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.rec-term-input-row button {
+  background: #166534;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .rec-log-console {
   flex: 1;
   background: #000;
@@ -1533,7 +1581,7 @@ html, body {
   flex-direction: column;
   padding: 36px 14px 12px;
 }
-.os-qs-shade.active { display: flex; animation: fadeIn 0.18s ease; }
+.os-qs-shade.active { display: flex; animation: fadeIn calc(0.18s * var(--anim-mult, 1)) ease; }
 
 .qs-panel {
   flex: 1;
@@ -1724,7 +1772,7 @@ html, body {
   z-index: 50;
   display: none;
   flex-direction: column;
-  animation: slide-up-app 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slide-up-app calc(0.18s * var(--anim-mult, 1)) cubic-bezier(0.16, 1, 0.3, 1);
 }
 .os-app-window.active { display: flex; }
 

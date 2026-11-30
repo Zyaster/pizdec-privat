@@ -323,8 +323,16 @@
         </div>
 
         <div class="rec-page" id="rec-page-console" style="display:none;">
-          <div class="rec-page-header">Executing Update Script</div>
+          <div class="rec-page-header" id="rec-console-title">Executing Update Script</div>
+          <div class="rec-prog-wrap" id="rec-prog-wrap" style="display:none;">
+            <div class="rec-prog-fill" id="rec-prog-fill"></div>
+          </div>
           <div class="rec-log-console" id="rec-log-console"></div>
+          <div class="rec-term-input-row" id="rec-term-input-row" style="display:none;">
+            <span style="color:#4ade80;font-family:var(--font-mono);font-size:12px;">#</span>
+            <input type="text" id="rec-term-input" placeholder="ls, df -h, uname -a, twrp wipe cache" autocomplete="off" />
+            <button id="rec-term-send">↵</button>
+          </div>
           <div style="display:flex; gap:10px; width:100%; margin-top:8px;">
             <button class="rec-nav-back" data-back="main" id="btn-rec-console-back" style="flex:1;">◀ Назад в меню</button>
             <button class="rec-big-btn success" id="btn-rec-reboot-system" style="flex:1; display:none;">Reboot System</button>
@@ -361,12 +369,7 @@
 
         <div class="rec-page" id="rec-page-restore" style="display:none;">
           <div class="rec-page-header">Restore Backup (Восстановление)</div>
-          <div style="background:#161922; border:1px solid #283040; border-radius:10px; padding:12px; margin-bottom:12px; font-size:12px;">
-            <div style="padding:10px; background:#222a3a; border-radius:8px; cursor:pointer;" id="item-restore-backup">
-              <b>Poco_X3_Pro_Stock_HyperOS_Nandroid.tar</b>
-              <div style="font-size:10px; color:#94a3b8; margin-top:2px;">Размер: 5.8 ГБ • Разделы: Boot, System, Vendor</div>
-            </div>
-          </div>
+          <div id="restore-backup-list" style="background:#161922; border:1px solid #283040; border-radius:10px; padding:12px; margin-bottom:12px; font-size:12px; display:flex; flex-direction:column; gap:8px;"></div>
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
 
@@ -396,9 +399,10 @@
         <div class="rec-page" id="rec-page-advanced" style="display:none;">
           <div class="rec-page-header">Advanced Tools (Расширенные инструменты)</div>
           <div class="reboot-grid">
+            <button class="rec-big-btn" id="btn-adv-sideload">ADB Sideload (приём ZIP с ПК)</button>
             <button class="rec-big-btn" id="btn-adv-terminal">Terminal (Командная строка sh)</button>
             <button class="rec-big-btn" id="btn-adv-fix-permissions">Восстановить SELinux контексты</button>
-            <button class="rec-big-btn" id="btn-adv-copy-log">Скопировать лог прошивки в /sdcard</button>
+            <button class="rec-big-btn" id="btn-adv-copy-log">Скопировать лог в /sdcard/recovery.log</button>
           </div>
           <button class="rec-nav-back" data-back="main">◀ Назад в главное меню</button>
         </div>
@@ -672,12 +676,15 @@
             <div class="term-quick-bar" id="term-quick-bar">
               <span class="q-label">Быстро:</span>
               <button class="q-btn" data-cmd="fastboot devices">fastboot devices</button>
+              <button class="q-btn" data-cmd="fastboot getvar all">getvar all</button>
               <button class="q-btn" data-cmd="fastboot oem unlock">fastboot oem unlock</button>
               <button class="q-btn" data-cmd="fastboot flash recovery twrp_3.7.0.img">flash twrp</button>
               <button class="q-btn" data-cmd="fastboot flash recovery orangefox_R11.1.img">flash orangefox</button>
-              <button class="q-btn" data-cmd="fastboot flash boot boot_ksu.img">flash KernelSU</button>
+              <button class="q-btn" data-cmd="fastboot flash vbmeta vbmeta.img --disable-verity">flash vbmeta</button>
+              <button class="q-btn" data-cmd="fastboot -w">fastboot -w</button>
               <button class="q-btn" data-cmd="fastboot reboot recovery">reboot recovery</button>
-              <button class="q-btn" data-cmd="adb push files">adb push files</button>
+              <button class="q-btn" data-cmd="adb push files">adb push</button>
+              <button class="q-btn" data-cmd="adb logcat">adb logcat</button>
               <button class="q-btn" data-cmd="adb reboot bootloader">adb reboot bootloader</button>
               <button class="q-btn" data-cmd="fastboot reboot">fastboot reboot</button>
             </div>

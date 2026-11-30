@@ -77,6 +77,15 @@ function createDefaultState() {
     brightness: 90,
     usbConnected: true,
     bootloaderUnlocked: false,
+    oemUnlocking: false,
+    vbmetaDisabled: false,
+    adbSideloadActive: false,
+    activeSlot: 'a',
+    recoveryLog: '',
+    backups: [],
+    batteryVoltage: 4180,
+    thermalThrottled: false,
+    activeAppId: null,
 
     // Recovery: Stock Mi Recovery 5.0 by default (NO TWRP preinstalled!)
     recoveryType: 'stock', // 'stock' | 'twrp' | 'orangefox'
@@ -213,12 +222,64 @@ function loadGameState() {
       phoneStorage: new Set(saved.phoneStorage || []),
       recentApps: Array.isArray(saved.recentApps) ? saved.recentApps : [],
       notifications: Array.isArray(saved.notifications) ? saved.notifications : def.notifications,
+      backups: Array.isArray(saved.backups) ? saved.backups : [],
       quests: mergedQuests
     };
+    GameState.activeAppId = null;
+    GameState.adbSideloadActive = false;
     if (GameState.screenState === 'BOOTING') GameState.screenState = 'OS';
   } catch (e) {
     GameState = createDefaultState();
   }
+}
+
+const FILE_SIZES_MB = {
+  'twrp_3.7.0.img': 64,
+  'orangefox_R11.1.img': 78,
+  'PixelOS_vayu_A14.zip': 1884,
+  'LineageOS_21_official.zip': 1146,
+  'crDroid_v10_gaming.zip': 1515,
+  'EvolutionX_8.5_vayu.zip': 2099,
+  'Kali_NetHunter_vayu.zip': 2713,
+  'HyperOS_Stock_Fastboot.tgz': 5529,
+  'NGK_KernelSU_v5.2.zip': 24,
+  'StormBreaker_KernelSU_v9.zip': 26,
+  'KernelSU_Manager.apk': 12,
+  'Magisk_v27.0.zip': 14,
+  'PlayIntegrityFix_v16.zip': 2,
+  'Shamiko_v1.0.1.zip': 3,
+  'ViPER4Android_FX.zip': 9,
+  'LSPosed_v1.9.2.zip': 4,
+  'Game_120FPS_Unlocker.zip': 1
+};
+
+function formatFileSize(filename) {
+  const mb = FILE_SIZES_MB[filename] ?? 16;
+  return mb >= 1024 ? `${(mb / 1024).toFixed(2)} ГБ` : `${mb} МБ`;
+}
+
+function getPlayIntegrityVerdicts() {
+  const hasKsu = !!GameState.ksuWorking;
+  const hasMagisk = !!GameState.magiskInstalled;
+  const rootConflict = hasKsu && hasMagisk;
+  const hasRoot = hasKsu || hasMagisk;
+  const hiddenByKsu = hasKsu && GameState.ksuUnmountRoot.has('bank') && !hasMagisk;
+  const hasPif = GameState.modules.has('PlayIntegrityFix');
+  const hasShamiko = GameState.modules.has('Shamiko');
+
+  const basic = !rootConflict;
+  const device = !rootConflict && (
+    (!GameState.bootloaderUnlocked && !hasRoot) ||
+    hiddenByKsu ||
+    (hasPif && (!hasRoot || hasShamiko || hasKsu))
+  );
+  const strong = !GameState.bootloaderUnlocked && !hasRoot;
+  return { basic, device, strong, rootConflict, hasRoot, hiddenByKsu, hasPif };
+}
+
+function applyAnimationScale() {
+  const map = { '0.5x': '0.5', '1.0x': '1', 'Без анимаций': '0.01' };
+  document.documentElement.style.setProperty('--anim-mult', map[GameState.animationScale] || '1');
 }
 
 function resetGameProgress() {
@@ -430,7 +491,9 @@ function initApp() {
   renderQuests();
   renderNotificationsList();
   updatePcStatusUI();
+  applyAnimationScale();
   setScreenState(GameState.screenState || 'OS');
+  startHardwareTelemetry();
 
   // Realtime Clocks
   const updateAllClocks = () => {
@@ -469,6 +532,66 @@ function initApp() {
   };
   updateAllClocks();
   setInterval(updateAllClocks, 1000);
+}
+
+let telemetryTickCount = 0;
+function startHardwareTelemetry() {
+  const updateTelemetryUI = () => {
+    const pct = Math.max(0, Math.min(100, Math.round(GameState.battery)));
+    const chargePrefix = GameState.usbConnected ? '⚡ ' : '';
+    const osBat = document.getElementById('os-bat-text');
+    const osBatFill = document.getElementById('os-bat-fill');
+    if (osBat) osBat.textContent = `${chargePrefix}${pct}%`;
+    if (osBatFill) osBatFill.style.width = `${pct}%`;
+
+    document.querySelectorAll('.sb-bat-pct').forEach(el => {
+      if (el.id !== 'os-bat-text') el.textContent = `${pct}%`;
+    });
+    const recTemp = document.getElementById('rec-temp');
+    if (recTemp) {
+      recTemp.textContent = `${GameState.cpuTemp.toFixed(0)}°C`;
+      recTemp.style.color = GameState.cpuTemp >= 46 ? '#f87171' : '#38bdf8';
+    }
+    const pubgTemp = document.getElementById('pubg-temp-val');
+    if (pubgTemp) pubgTemp.textContent = `${GameState.cpuTemp.toFixed(1)}°C`;
+  };
+
+  updateTelemetryUI();
+  setInterval(() => {
+    telemetryTickCount++;
+    const screenOn = GameState.screenState !== 'OFF';
+    const heavyApp = GameState.activeAppId === 'pubg' || GameState.activeAppId === 'antutu';
+    let load = screenOn ? 0.35 : 0.0;
+    if (screenOn && GameState.displayRefreshRate >= 120) load += 0.25;
+    if (screenOn && GameState.perfProfile === 'performance') load += 0.45;
+    if (screenOn && GameState.kernel === 'stormbreaker') load += 0.55;
+    if (screenOn && GameState.cpuFreq >= 3.1) load += 0.35;
+    if (screenOn && heavyApp) load += 1.05;
+
+    const targetTemp = 30.2 + load * 7.2;
+    GameState.cpuTemp += (targetTemp - GameState.cpuTemp) * 0.08;
+    GameState.cpuTemp = Math.max(28.0, Math.min(54.5, GameState.cpuTemp));
+    GameState.thermalThrottled = GameState.cpuTemp >= 46.0 && GameState.thermalProfile === 'stock';
+
+    if (GameState.usbConnected) {
+      if (telemetryTickCount % 4 === 0 && GameState.battery < 100) {
+        GameState.battery = Math.min(100, GameState.battery + 1);
+      }
+      GameState.batteryVoltage = Math.round(4180 + GameState.battery * 2.1);
+    } else if (screenOn) {
+      const drainInterval = heavyApp ? 5 : GameState.perfProfile === 'performance' ? 10 : 18;
+      if (telemetryTickCount % drainInterval === 0 && GameState.battery > 0) {
+        GameState.battery = Math.max(0, GameState.battery - 1);
+        if (GameState.battery <= 0) {
+          setScreenState('OFF');
+          showToast('Батарея разряжена (0%)', 'Подключите USB-кабель в «ПК» / шторке для зарядки.', 'error');
+        }
+      }
+      GameState.batteryVoltage = Math.round(3550 + GameState.battery * 6.2);
+    }
+
+    updateTelemetryUI();
+  }, 1000);
 }
 
 // --- FULLSCREEN SCREEN STATE MACHINE ---
@@ -725,7 +848,7 @@ function stockRecConfirm(overrideIdx = null) {
     renderStockRecovery();
   } else if (item.id === 'connect_mia') {
     sounds.errorTone();
-    stockRecState.log = 'ERROR: Signature verification failed!\nMi-Recovery 5.0 блокирует неофициальные ZIP-архивы.\nРешение: Откройте ПК -> Fastboot -> fastboot oem unlock -> fastboot flash recovery twrp_3.7.0.img';
+    stockRecState.log = 'ERROR: Signature verification failed!\nMi-Recovery 5.0 блокирует неофициальные ZIP-архивы.\nРешение: Настройки -> О телефоне (7 тапов) -> Разработчику -> OEM Unlock -> Fastboot -> fastboot oem unlock -> fastboot flash recovery twrp_3.7.0.img';
     renderStockRecovery();
   }
 }
@@ -879,12 +1002,84 @@ function handleRecoveryBack() {
 
 function openRecoverySubpage(pageName) {
   currentRecoveryPage = pageName;
+  if (pageName !== 'console') {
+    GameState.adbSideloadActive = false;
+    const termRow = document.getElementById('rec-term-input-row');
+    const progWrap = document.getElementById('rec-prog-wrap');
+    if (termRow) termRow.style.display = 'none';
+    if (progWrap) progWrap.style.display = 'none';
+  }
+  if (pageName === 'restore') {
+    renderRestoreBackupsList();
+  }
   Object.keys(UI.recPages).forEach(k => {
     if (UI.recPages[k]) UI.recPages[k].style.display = 'none';
   });
   if (UI.recPages[pageName]) {
     UI.recPages[pageName].style.display = 'flex';
   }
+}
+
+function renderRestoreBackupsList() {
+  const listEl = document.getElementById('restore-backup-list');
+  if (!listEl) return;
+  const factoryBackup = {
+    id: 'factory_stock',
+    name: 'Poco_X3_Pro_Stock_HyperOS_Nandroid.tar',
+    date: 'Заводской образ',
+    rom: 'stock',
+    kernel: 'stock',
+    kernelVersion: 'Linux 4.14.336-stock',
+    ksuWorking: false,
+    magiskInstalled: false,
+    modules: [],
+    size: '5.8 ГБ'
+  };
+  const all = [...(GameState.backups || []), factoryBackup];
+  listEl.innerHTML = all.map(b => `
+    <div style="padding:10px; background:#222a3a; border:1px solid #334155; border-radius:8px; cursor:pointer;" data-backup-id="${b.id}">
+      <b>${b.name}</b>
+      <div style="font-size:10px; color:#94a3b8; margin-top:2px;">
+        ${b.date} · ОС: ${(b.rom || 'stock').toUpperCase()} · Ядро: ${b.kernel} · ${b.size}
+      </div>
+    </div>
+  `).join('');
+
+  listEl.querySelectorAll('[data-backup-id]').forEach(el => {
+    el.onclick = () => {
+      const b = all.find(item => item.id === el.dataset.backupId);
+      if (!b) return;
+      sounds.click();
+      showDialog({
+        title: 'Восстановить бэкап?',
+        msg: `Восстановить Nandroid «${b.name}» (ОС: ${(b.rom || 'stock').toUpperCase()})? Текущие разделы будут перезаписаны.`,
+        confirmText: 'Восстановить',
+        cancelText: 'Отмена',
+        danger: true,
+        onConfirm: () => {
+          openRecoverySubpage('console');
+          runRecoveryConsoleLog([
+            `Restoring Nandroid package [${b.name}]...`,
+            'Restoring Boot partition from backup...',
+            'Restoring Super (System/Vendor/Product) images...',
+            'Verifying SHA256 checksums... MATCHED',
+            'Restoring SELinux contexts...',
+            'Nandroid Restore completed successfully!'
+          ], () => {
+            GameState.rom = b.rom;
+            GameState.romCleanInstalled = true;
+            GameState.kernel = b.kernel;
+            GameState.kernelVersion = b.kernelVersion;
+            GameState.ksuWorking = !!b.ksuWorking;
+            GameState.magiskInstalled = !!b.magiskInstalled;
+            GameState.modules = new Set(b.modules || []);
+            saveGameState();
+            UI.btnRecRebootSystem.style.display = 'block';
+          });
+        }
+      });
+    };
+  });
 }
 
 function bindRecovery() {
@@ -969,54 +1164,39 @@ function bindRecovery() {
   document.getElementById('rb-bootloader').addEventListener('click', () => { sounds.click(); bootToFastboot(); });
   document.getElementById('rb-poweroff').addEventListener('click', () => { sounds.click(); setScreenState('OFF'); });
 
-  // Backup subpage action
+  // Backup subpage action (creates real snapshot of current OS/Kernel/Modules)
   const btnDoBackup = document.getElementById('btn-do-backup');
   if (btnDoBackup) {
     btnDoBackup.addEventListener('click', () => {
       sounds.click();
       openRecoverySubpage('console');
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
+      const romTag = (GameState.rom || 'stock').toUpperCase();
+      const bName = `${stamp}_${romTag}_vayu.tar`;
       runRecoveryConsoleLog([
-        'Backing up Boot partition (64 MB)...',
-        'Backing up Super / System image (4120 MB)...',
-        'Backing up Vendor image (1840 MB)...',
-        'Generating MD5 checksums...',
-        'Nandroid backup saved to /sdcard/TWRP/BACKUPS/vayu_backup.tar',
-        'Backup Completed successfully in 3.8s!'
+        `Creating Nandroid Backup -> /sdcard/TWRP/BACKUPS/vayu/${bName}`,
+        'Backing up boot_a (64 MB)...',
+        'Backing up super (System/Vendor/Product ~4120 MB)...',
+        'Computing MD5 & SHA256 checksums...',
+        `Saved ${bName} successfully!`
       ], () => {
+        if (!Array.isArray(GameState.backups)) GameState.backups = [];
+        GameState.backups.unshift({
+          id: `bak_${Date.now()}`,
+          name: bName,
+          date: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+          rom: GameState.rom || 'stock',
+          kernel: GameState.kernel,
+          kernelVersion: GameState.kernelVersion,
+          ksuWorking: GameState.ksuWorking,
+          magiskInstalled: GameState.magiskInstalled,
+          modules: Array.from(GameState.modules),
+          size: '4.9 ГБ'
+        });
+        GameState.backups = GameState.backups.slice(0, 5);
+        saveGameState();
         UI.btnRecRebootSystem.style.display = 'block';
-      });
-    });
-  }
-
-  // Restore subpage action
-  const itemRestore = document.getElementById('item-restore-backup');
-  if (itemRestore) {
-    itemRestore.addEventListener('click', () => {
-      sounds.click();
-      showDialog({
-        title: 'Восстановить бэкап?',
-        msg: 'Восстановить Nandroid-бэкап Stock HyperOS? Текущие разделы и кастомные модули будут перезаписаны.',
-        confirmText: 'Восстановить',
-        cancelText: 'Отмена',
-        danger: true,
-        onConfirm: () => {
-          openRecoverySubpage('console');
-          runRecoveryConsoleLog([
-            'Restoring Boot partition from backup...',
-            'Restoring System and Vendor images...',
-            'Verifying MD5 checksum...',
-            'Restoring SELinux contexts...',
-            'Nandroid Restore completed successfully!'
-          ], () => {
-            GameState.rom = 'stock';
-            GameState.romCleanInstalled = true;
-            GameState.kernel = 'stock';
-            GameState.kernelVersion = 'Linux 4.14.336-stock';
-            GameState.ksuWorking = false;
-            saveGameState();
-            UI.btnRecRebootSystem.style.display = 'block';
-          });
-        }
       });
     });
   }
@@ -1031,23 +1211,82 @@ function bindRecovery() {
     });
   }
 
-  // Advanced subpage actions
+  // Advanced: ADB Sideload listener
+  const btnAdvSideload = document.getElementById('btn-adv-sideload');
+  if (btnAdvSideload) {
+    btnAdvSideload.addEventListener('click', () => {
+      sounds.click();
+      GameState.adbSideloadActive = true;
+      openRecoverySubpage('console');
+      const titleEl = document.getElementById('rec-console-title');
+      if (titleEl) titleEl.textContent = 'ADB Sideload Daemon';
+      UI.recLogConsole.textContent =
+        'Starting ADB sideload feature...\n' +
+        'Listening on USB gadget (vayu)...\n\n' +
+        'Откройте «ПК» сверху и выполните:\n' +
+        '  adb sideload <имя_файла.zip>\n';
+      UI.btnRecRebootSystem.style.display = 'none';
+      updatePcStatusUI();
+    });
+  }
+
+  // Advanced: Interactive Recovery Terminal CLI
+  const runRecoveryCli = (cmd) => {
+    cmd = cmd.trim();
+    if (!cmd) return;
+    UI.recLogConsole.textContent += `\n~ # ${cmd}\n`;
+    const low = cmd.toLowerCase();
+    if (low === 'help') {
+      UI.recLogConsole.textContent += 'Commands: ls, df -h, uname -a, getprop ro.product.device, twrp wipe cache, cat /tmp/recovery.log, clear\n';
+    } else if (low === 'clear') {
+      UI.recLogConsole.textContent = '';
+    } else if (low.startsWith('ls')) {
+      const files = Array.from(new Set(['TWRP', 'Download', 'recovery.log', ...GameState.phoneStorage]));
+      UI.recLogConsole.textContent += files.join('  ') + '\n';
+    } else if (low.startsWith('df')) {
+      UI.recLogConsole.textContent += '/dev/block/sda32   225G   54G   171G  24% /data\n/dev/block/dm-0    4.2G  3.8G   400M  90% /system_root\n';
+    } else if (low.startsWith('uname')) {
+      UI.recLogConsole.textContent += `Linux localhost ${GameState.kernelVersion} #1 SMP PREEMPT aarch64\n`;
+    } else if (low.includes('getprop')) {
+      UI.recLogConsole.textContent += `vayu (Poco X3 Pro) • unlocked=${GameState.bootloaderUnlocked}\n`;
+    } else if (low.includes('wipe cache')) {
+      UI.recLogConsole.textContent += 'Wiping /cache & Dalvik... Done.\n';
+    } else if (low.includes('recovery.log')) {
+      UI.recLogConsole.textContent += (GameState.recoveryLog || '(Recovery log empty)') + '\n';
+    } else {
+      UI.recLogConsole.textContent += `sh: ${cmd}: executed (exit 0)\n`;
+    }
+    UI.recLogConsole.scrollTop = UI.recLogConsole.scrollHeight;
+  };
+
+  const recTermInput = document.getElementById('rec-term-input');
+  const recTermSend = document.getElementById('rec-term-send');
+  if (recTermInput && recTermSend) {
+    recTermSend.addEventListener('click', () => {
+      runRecoveryCli(recTermInput.value);
+      recTermInput.value = '';
+    });
+    recTermInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        runRecoveryCli(recTermInput.value);
+        recTermInput.value = '';
+      }
+    });
+  }
+
   const btnAdvTerm = document.getElementById('btn-adv-terminal');
   if (btnAdvTerm) {
     btnAdvTerm.addEventListener('click', () => {
       sounds.click();
       openRecoverySubpage('console');
-      runRecoveryConsoleLog([
-        'Recovery Terminal CLI (sh 5.1)',
-        '# id',
-        'uid=0(root) gid=0(root) groups=0(root) context=u:r:recovery:s0',
-        '# uname -a',
-        `Linux localhost ${GameState.kernelVersion} #1 SMP PREEMPT aarch64`,
-        '# mount -o remount,rw /system',
-        '# echo "Ready for recovery scripting"'
-      ], () => {
-        UI.btnRecRebootSystem.style.display = 'none';
-      });
+      const titleEl = document.getElementById('rec-console-title');
+      if (titleEl) titleEl.textContent = 'Recovery Terminal CLI (sh)';
+      const rowEl = document.getElementById('rec-term-input-row');
+      if (rowEl) rowEl.style.display = 'flex';
+      UI.recLogConsole.textContent =
+        `Recovery Terminal CLI (BusyBox sh)\nuid=0(root) gid=0(root) context=u:r:recovery:s0\n` +
+        `Type 'help' or enter shell command below:\n`;
+      UI.btnRecRebootSystem.style.display = 'none';
     });
   }
 
@@ -1071,7 +1310,12 @@ function bindRecovery() {
     btnAdvLog.addEventListener('click', () => {
       sounds.click();
       sounds.vibrate(25);
-      showToast('Лог сохранён', 'Файл /sdcard/recovery.log успешно записан.', 'info');
+      if (!GameState.recoveryLog) {
+        GameState.recoveryLog = `[I] Recovery: ${GameState.recoveryType} initialized on vayu\n[I] Bootloader unlocked: ${GameState.bootloaderUnlocked}\n[I] ROM: ${GameState.rom || 'none'} | Kernel: ${GameState.kernelVersion}\n`;
+      }
+      GameState.phoneStorage.add('recovery.log');
+      saveGameState();
+      showToast('Лог сохранён', 'Файл /sdcard/recovery.log записан (откройте в MT Manager).', 'info');
     });
   }
 
@@ -1388,21 +1632,39 @@ function executeRecoveryFlash(filename) {
       && !GameState.ksuWorking && !GameState.magiskInstalled) {
       UI.recLogConsole.textContent += '\n[!] WARNING: Root (KernelSU / Magisk) не обнаружен. Модуль активируется только после прошивки Root!\n';
     }
+    if (GameState.ksuWorking && GameState.magiskInstalled) {
+      UI.recLogConsole.textContent += '\n[!] ROOT CONFLICT: Активны одновременно KernelSU и Magisk! Возможны сбои Play Integrity.\n';
+    }
+    GameState.recoveryLog = UI.recLogConsole.textContent;
     saveGameState();
     UI.btnRecRebootSystem.style.display = 'block';
   });
 }
 
 function runRecoveryConsoleLog(lines, callback) {
+  const titleEl = document.getElementById('rec-console-title');
+  const progWrap = document.getElementById('rec-prog-wrap');
+  const progFill = document.getElementById('rec-prog-fill');
+  const termRow = document.getElementById('rec-term-input-row');
+  if (titleEl) titleEl.textContent = 'Executing Update Script';
+  if (termRow) termRow.style.display = 'none';
+  if (progWrap && progFill) {
+    progWrap.style.display = 'block';
+    progFill.style.width = '0%';
+  }
+
   UI.recLogConsole.textContent = '';
   let i = 0;
   function step() {
     if (i < lines.length) {
       UI.recLogConsole.textContent += lines[i] + '\n';
       UI.recLogConsole.scrollTop = UI.recLogConsole.scrollHeight;
+      GameState.cpuTemp = Math.min(51.5, GameState.cpuTemp + 0.55);
       i++;
-      setTimeout(step, 110);
+      if (progFill) progFill.style.width = `${Math.round((i / lines.length) * 100)}%`;
+      setTimeout(step, 125);
     } else {
+      GameState.recoveryLog = UI.recLogConsole.textContent;
       if (callback) callback();
     }
   }
@@ -1996,6 +2258,7 @@ function closeFullscreenApp(force = false) {
     handler();
     return;
   }
+  GameState.activeAppId = null;
   currentAppBackHandler = null;
   UI.osAppWindow.classList.remove('active');
   UI.osAppWindow.classList.remove('settings-open');
@@ -2004,6 +2267,7 @@ function closeFullscreenApp(force = false) {
 
 function openFullscreenApp(appId) {
   currentAppBackHandler = null;
+  GameState.activeAppId = appId;
   GameState.recentApps = [appId, ...(GameState.recentApps || []).filter(x => x !== appId)].slice(0, 8);
   saveGameState();
 
@@ -3224,10 +3488,28 @@ function renderForumApp(container) {
 function renderMtManagerApp(container) {
   let currentDir = '/system';
   let isEditingBuildProp = false;
+  let viewingLogFile = null;
 
   function render() {
     if (isEditingBuildProp) {
       renderBuildPropEditor();
+      return;
+    }
+    if (viewingLogFile !== null) {
+      container.innerHTML = `
+        <div style="display:flex; flex-direction:column; height:100%; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="color:#4ade80; font-size:13px;">Просмотр /sdcard/${viewingLogFile}</b>
+            <button id="btn-mt-log-back" style="background:#1e293b; border:none; color:#fff; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:11px;">Назад</button>
+          </div>
+          <pre style="flex:1; background:#000; color:#4ade80; font-family:var(--font-mono); font-size:10.5px; padding:10px; border-radius:8px; overflow:auto; white-space:pre-wrap; margin:0;">${GameState.recoveryLog || '(Лог пока пуст — прошейте ZIP или нажмите Copy Log в Recovery)'}</pre>
+        </div>
+      `;
+      document.getElementById('btn-mt-log-back').onclick = () => {
+        sounds.click();
+        viewingLogFile = null;
+        render();
+      };
       return;
     }
 
@@ -3270,8 +3552,11 @@ function renderMtManagerApp(container) {
         } else if (name === 'build.prop') {
           isEditingBuildProp = true;
           render();
+        } else if (name === 'recovery.log') {
+          viewingLogFile = name;
+          render();
         } else {
-          showToast('MT Manager', `Файл [${name}] открыт (только чтение).`, 'info');
+          showToast('MT Manager', `Файл [${name}] (${formatFileSize(name)}) — готов к прошивке в Recovery.`, 'info');
         }
       };
     });
@@ -3298,8 +3583,15 @@ function renderMtManagerApp(container) {
         { name: 'Download', type: 'dir' },
         { name: 'TWRP', type: 'dir' },
         { name: 'Android', type: 'dir' },
-        { name: 'recovery.log', type: 'file' }
+        ...Array.from(GameState.phoneStorage).map(fn => ({
+          name: fn,
+          type: 'file',
+          sub: fn === 'recovery.log' ? 'Журнал прошивки TWRP/OFox' : `Пакет (${formatFileSize(fn)})`
+        }))
       ];
+      if (!GameState.phoneStorage.has('recovery.log')) {
+        items.push({ name: 'recovery.log', type: 'file', sub: 'Журнал рекавери' });
+      }
     } else {
       items = [
         { name: 'app', type: 'dir' },
@@ -3833,13 +4125,15 @@ function renderSettingsApp(container) {
   // ---------- subpage: battery ----------
   function renderBatteryView() {
     setTitle('Батарея и питание');
+    const pct = Math.max(0, Math.min(100, Math.round(GameState.battery)));
+    const currentStr = GameState.usbConnected ? '+480 mA (USB)' : (GameState.perfProfile === 'performance' ? '-620 mA' : '-310 mA');
     const gauge = `<div class="st-gauge">
-      <div class="st-gauge-num">${GameState.battery}%</div>
-      <div class="st-gauge-label">${GameState.usbConnected ? 'Mi Turbo Charge 33W • зарядка идёт' : '≈ 19 ч 45 мин работы'}</div>
+      <div class="st-gauge-num">${pct}%</div>
+      <div class="st-gauge-label">${GameState.usbConnected ? `USB Charging • ${(GameState.batteryVoltage / 1000).toFixed(2)}V (${currentStr})` : `≈ ${Math.max(1, Math.round(pct * 0.21))} ч работы (${currentStr})`}</div>
       <div class="st-gauge-meta">
         <span>Здоровье: <b style="color:#21c46a">98%</b></span>
-        <span>Ёмкость: <b>5 160 мАч</b></span>
-        <span>Температура: <b style="color:#35d0ff">31.8°C</b></span>
+        <span>Нагрев CPU: <b style="color:${GameState.cpuTemp >= 46 ? '#f87171' : '#35d0ff'}">${GameState.cpuTemp.toFixed(1)}°C</b></span>
+        <span>${GameState.thermalThrottled ? '<b style="color:#f87171">ТРОТТЛИНГ</b>' : '<b>5 160 мАч</b>'}</span>
       </div>
     </div>`;
     wrap(`
@@ -3881,7 +4175,8 @@ function renderSettingsApp(container) {
   // ---------- subpage: security ----------
   function renderSecurityView() {
     setTitle('Безопасность и Root');
-    const strong = GameState.ksuUnmountRoot.has('bank');
+    const pi = getPlayIntegrityVerdicts();
+    const integrityTag = pi.strong ? 'STRONG' : pi.device ? 'DEVICE' : pi.basic ? 'BASIC' : 'FAILED';
     const trustBlock = theme === 'lineage'
       ? `<div class="ln-trust"><span class="ln-trust-ic">${I.badge}</span><div><div class="ln-trust-title">Trust: SELinux ${GameState.selinuxMode}</div><div class="ln-trust-sub">Privacy Guard активен • подпись сборки проверена</div></div></div>`
       : '';
@@ -3892,13 +4187,13 @@ function renderSettingsApp(container) {
       ${hero('shield', 'Безопасность и Root', 'Аттестация Play Integrity, root-подсистема и шифрование.')}
       ${trustBlock}${kaliBlock}
       ${section('Аттестация устройства',
-        row({ icon: 'badge', title: 'Google Play Protect', sub: 'Устройство сертифицировано Google', value: 'CERTIFIED', chev: false, ico: '#22c55e' })
-        + row({ icon: 'shield', title: 'Play Integrity API', sub: `BASIC да · DEVICE да · STRONG ${strong ? 'да' : 'нет'}`, value: strong ? 'STRONG' : 'BASIC', chev: false, ico: '#a855f7' })
+        row({ icon: 'badge', title: 'Google Play Protect', sub: pi.device ? 'Устройство сертифицировано Google' : 'Не сертифицировано (Bootloader/Root)', value: pi.device ? 'CERTIFIED' : 'UNCERTIFIED', chev: false, ico: pi.device ? '#22c55e' : '#ef4444' })
+        + row({ icon: 'shield', title: 'Play Integrity API', sub: `BASIC ${pi.basic ? 'да' : 'нет'} · DEVICE ${pi.device ? 'да' : 'нет'} · STRONG ${pi.strong ? 'да' : 'нет'}`, value: integrityTag, chev: false, ico: pi.device ? '#22c55e' : '#ef4444' })
       )}
-      ${section('Root-подсистема',
+      ${section('Root и Bootloader',
         row({ icon: 'key', title: 'KernelSU', sub: GameState.ksuWorking ? 'v0.9.5 • перехват в ядре Linux' : 'Не обнаружен в ядре', value: GameState.ksuWorking ? 'WORKING' : 'OFF', chev: false, ico: '#22c55e' })
-        + row({ icon: 'lock', title: 'Magisk', sub: GameState.magiskInstalled ? 'v27.0 • Zygisk активен' : 'Не установлен', value: GameState.magiskInstalled ? 'INSTALLED' : 'ABSENT', chev: false, ico: '#0ea5e9' })
-        + row({ icon: 'finger', title: 'Шифрование данных', sub: 'File-Based Encryption (FBE v2)', value: 'ENCRYPTED', chev: false, ico: '#14b8a6' })
+        + row({ icon: 'lock', title: 'Magisk', sub: pi.rootConflict ? 'Конфликт с KernelSU!' : (GameState.magiskInstalled ? 'v27.0 • Zygisk активен' : 'Не установлен'), value: GameState.magiskInstalled ? (pi.rootConflict ? 'CONFLICT' : 'INSTALLED') : 'ABSENT', chev: false, ico: pi.rootConflict ? '#ef4444' : '#0ea5e9' })
+        + row({ icon: 'finger', title: 'AVB / DM-Verity', sub: GameState.vbmetaDisabled ? 'vbmeta пропатчен (--disable-verity)' : 'File-Based Encryption (FBE v2)', value: GameState.vbmetaDisabled ? 'DISABLED' : 'ENFORCED', chev: false, ico: '#14b8a6' })
         + row({ icon: 'shield', title: 'SELinux', sub: GameState.selinuxMode === 'enforcing' ? 'Enforcing (строгий)' : 'Permissive (мягкий)', action: 'toggle-selinux', value: GameState.selinuxMode.toUpperCase(), ico: '#f59e0b' })
       )}
       ${section('Приватность',
@@ -3918,10 +4213,10 @@ function renderSettingsApp(container) {
       return;
     }
     wrap(`
-      ${hero('code', 'Для разработчиков', 'Отладка, аппаратное ускорение и системные параметры.')}
+      ${hero('code', 'Для разработчиков', 'Отладка, заводская разблокировка и параметры системы.')}
       ${section('Отладка и связь с ПК',
         row({ icon: 'usb', title: 'Отладка по USB', sub: 'Разрешить команды ADB с ПК', action: 'toggle-usb', toggle: GameState.usbDebugging, ico: '#3b82f6' })
-        + row({ icon: 'lock', title: 'OEM Unlock', sub: 'Разблокировка загрузчика в Fastboot', value: 'ON', chev: false, ico: '#22c55e' })
+        + row({ icon: 'lock', title: 'Заводская разблокировка (OEM)', sub: GameState.bootloaderUnlocked ? 'Загрузчик уже разблокирован' : 'Разрешить разблокировку загрузчика в Fastboot', action: 'toggle-oem-unlock', toggle: GameState.oemUnlocking || GameState.bootloaderUnlocked, ico: '#22c55e' })
         + row({ icon: 'refresh', title: 'Перезапустить adbd', sub: 'Сбросить сессию на порту 5555', action: 'adbd', ico: '#f59e0b' })
       )}
       ${section('Аппаратное ускорение',
@@ -4072,6 +4367,17 @@ function renderSettingsApp(container) {
         GameState.usbDebugging = !GameState.usbDebugging;
         render();
         break;
+      case 'toggle-oem-unlock':
+        sounds.vibrate(30);
+        if (GameState.bootloaderUnlocked) {
+          showToast('OEM Unlock', 'Загрузчик уже разблокирован.', 'info');
+        } else {
+          GameState.oemUnlocking = !GameState.oemUnlocking;
+          saveGameState();
+          showToast('OEM Unlock', GameState.oemUnlocking ? 'Разблокировка загрузчика в Fastboot разрешена!' : 'Заводская блокировка OEM активна.', GameState.oemUnlocking ? 'success' : 'info');
+          render();
+        }
+        break;
       case 'toggle-fps':
         sounds.vibrate(20);
         GameState.fpsOverlay = !GameState.fpsOverlay;
@@ -4081,6 +4387,8 @@ function renderSettingsApp(container) {
       case 'cycle-anim': {
         const scales = ['0.5x', '1.0x', 'Без анимаций'];
         GameState.animationScale = scales[(scales.indexOf(GameState.animationScale) + 1) % scales.length];
+        applyAnimationScale();
+        saveGameState();
         render();
         break;
       }
@@ -4393,9 +4701,7 @@ function triggerSuDialog(provider, onGranted) {
 
 // --- APP: SBERBANK (REAL INTEGRITY CHECK) ---
 function renderBankApp(container) {
-  const isKsuHidden = GameState.ksuWorking && GameState.ksuUnmountRoot.has('bank');
-  const isModuleBypassed = GameState.modules.has('PlayIntegrityFix') || GameState.modules.has('Shamiko');
-  const isSafe = (!GameState.bootloaderUnlocked && !GameState.ksuWorking && !GameState.magiskInstalled) || isKsuHidden || isModuleBypassed;
+  const pi = getPlayIntegrityVerdicts();
 
   container.innerHTML = `
     <div style="text-align:center; padding:20px 10px;">
@@ -4412,16 +4718,17 @@ function renderBankApp(container) {
     const box = document.getElementById('bank-result-box');
     if (!box) return;
 
-    if (isSafe) {
+    if (pi.device) {
       sounds.bootChime();
       box.style.background = '#064e3b';
       box.style.border = '1px solid #059669';
       box.innerHTML = `
         <b style="color:#34d399; font-size:14px;">Безопасность подтверждена</b>
         <p style="font-size:12px; margin-top:6px; color:#d1fae5;">
-          • MEETS_DEVICE_INTEGRITY: true<br>
-          • MEETS_BASIC_INTEGRITY: true<br>
-          • ${isKsuHidden ? 'KernelSU: Root изолирован и размонтирован из пространства имен банка!' : 'Play Integrity Fix активен.'}
+          • MEETS_BASIC_INTEGRITY: ${pi.basic}<br>
+          • MEETS_DEVICE_INTEGRITY: ${pi.device}<br>
+          • MEETS_STRONG_INTEGRITY: ${pi.strong}<br>
+          • ${pi.hiddenByKsu ? 'KernelSU: Root изолирован (Unmount)!' : (pi.hasPif ? 'PlayIntegrityFix активен.' : 'Устройство не модифицировано.')}
         </p>
         <div style="margin-top:14px; background:rgba(0,0,0,0.3); padding:12px; border-radius:8px; text-align:center;">
           <span style="font-size:11px; color:#aaa;">Текущий баланс карты:</span>
@@ -4434,10 +4741,11 @@ function renderBankApp(container) {
       box.style.background = '#450a0a';
       box.style.border = '1px solid #dc2626';
       box.innerHTML = `
-        <b style="color:#f87171; font-size:14px;">Вход заблокирован: угроза безопасности</b>
+        <b style="color:#f87171; font-size:14px;">${pi.rootConflict ? 'Ошибка: конфликт двух Root (KSU + Magisk)!' : 'Вход заблокирован: угроза безопасности'}</b>
         <p style="font-size:12px; margin-top:6px; color:#fecaca;">
-          Обнаружен Root или разблокированный Bootloader!<br>
-          Play Integrity: FAILED (NO_INTEGRITY)<br><br>
+          MEETS_BASIC_INTEGRITY: ${pi.basic}<br>
+          MEETS_DEVICE_INTEGRITY: false<br>
+          MEETS_STRONG_INTEGRITY: false<br><br>
           <b>Как исправить:</b><br>
           • В <b>KernelSU Manager</b> включите «Изолировать root» для СберБанка!<br>
           • Или установите модуль <code>PlayIntegrityFix.zip</code> в рекавери!
@@ -4503,7 +4811,9 @@ function renderAntutuApp(container) {
         if (GameState.kernel === 'ngk_ksu') base += 140000;
         if (GameState.kernel === 'stormbreaker') base += 250000;
         if (GameState.cpuFreq >= 3.2) base += 45000;
-        if (GameState.cpuTemp >= 47 && GameState.kernel === 'stock') base -= 65000;
+        GameState.cpuTemp = Math.min(53.0, GameState.cpuTemp + 6.5);
+        GameState.thermalThrottled = GameState.cpuTemp >= 46.0 && GameState.thermalProfile === 'stock';
+        if (GameState.thermalThrottled) base -= 75000;
 
         GameState.antutuScore = base + Math.floor(Math.random() * 8000);
         document.getElementById('antutu-num').textContent = GameState.antutuScore.toLocaleString();
@@ -4511,6 +4821,9 @@ function renderAntutuApp(container) {
         sounds.vibrate(100);
         saveGameState();
 
+        if (GameState.thermalThrottled) {
+          showToast('Троттлинг!', `Нагрев ${GameState.cpuTemp.toFixed(1)}°C снизил результат AnTuTu на сток-термале.`, 'warning');
+        }
         if (GameState.antutuScore > 1000000) {
           checkQuest('antutu_record');
           showToast('AnTuTu Рекорд!', `${GameState.antutuScore.toLocaleString()} баллов на разогнанном ядре!`, 'success');
@@ -4544,8 +4857,12 @@ function updatePcStatusUI() {
     hintText = 'USB кабель отключён. Включите USB в шторке быстрых настроек.';
   } else if (GameState.screenState === 'FASTBOOT') {
     if (!GameState.bootloaderUnlocked) {
-      hintText = 'Fastboot активен. Разблокируйте загрузчик командой: fastboot oem unlock';
-      nextCmd = 'fastboot oem unlock';
+      if (!GameState.oemUnlocking) {
+        hintText = 'Fastboot: для разблокировки включите «OEM Unlock» в Настройках -> О телефоне (7 тапов) -> Для разработчиков!';
+      } else {
+        hintText = 'OEM Unlock активен! Выполните: fastboot oem unlock (сотрёт /data) или fastboot getvar all.';
+        nextCmd = 'fastboot oem unlock';
+      }
     } else if (!GameState.recoveryInstalled) {
       hintText = 'Загрузчик разблокирован! Прошейте TWRP или OrangeFox перед переходом в Recovery.';
       nextCmd = 'fastboot flash recovery twrp_3.7.0.img';
@@ -4554,18 +4871,22 @@ function updatePcStatusUI() {
       nextCmd = 'fastboot reboot recovery';
     }
   } else if (GameState.screenState === 'CRASHDUMP') {
-    hintText = 'CrashDump! Зажмите [Power + Vol−] -> Fastboot -> Recovery -> Format Data yes (или Mi Flash).';
+    hintText = 'CrashDump! Зажмите [Power + Vol−] -> Fastboot -> выполните fastboot -w (или Wipe Format Data в TWRP).';
   } else if (GameState.screenState === 'OS') {
-    if (!GameState.bootloaderUnlocked) {
-      hintText = 'В системе. Переведите телефон в Fastboot ([Power + Vol−] или adb reboot bootloader) для разблокировки.';
+    if (!GameState.bootloaderUnlocked && !GameState.oemUnlocking) {
+      hintText = 'В системе. Откройте Настройки -> О телефоне (7 тапов) -> Разработчику -> включите OEM Unlock, затем adb reboot bootloader.';
+    } else if (!GameState.bootloaderUnlocked) {
+      hintText = 'OEM Unlock включён! Переведите телефон в Fastboot ([Power + Vol−] или adb reboot bootloader).';
       nextCmd = 'adb reboot bootloader';
     } else if (!GameState.recoveryInstalled) {
       hintText = 'Загрузчик открыт, но стоит Stock Mi Recovery. Перейдите в Fastboot и прошейте TWRP/OrangeFox.';
       nextCmd = 'adb reboot bootloader';
     } else {
-      hintText = 'ADB готов. Скачайте прошивку/ядро во вкладке 4PDA и загрузите через adb push.';
+      hintText = 'ADB готов. Скачайте прошивку/ядро на 4PDA и передайте через adb push files (или adb logcat).';
       nextCmd = 'adb push files';
     }
+  } else if (GameState.screenState === 'RECOVERY' && GameState.adbSideloadActive) {
+    hintText = 'Режим ADB Sideload активен! Отправьте пакет с ПК командой: adb sideload <файл.zip>';
   } else {
     hintText = `Режим ${GameState.screenState}. Доступны команды ADB / Fastboot.`;
   }
@@ -4662,11 +4983,16 @@ function executePcCommand(cmd) {
   if (tool === 'help') {
     termLog('--- Команды Fastboot & ADB ---', 'info');
     termLog('fastboot devices - список устройств в Fastboot', 'info');
-    termLog('fastboot oem unlock - разблокировка загрузчика', 'info');
-    termLog('fastboot flash recovery <файл.img> - прошивка TWRP или OrangeFox', 'info');
+    termLog('fastboot getvar all - переменные загрузчика (slot, anti, unlocked, voltage)', 'info');
+    termLog('fastboot oem device-info - статус безопасности загрузчика', 'info');
+    termLog('fastboot oem unlock / flashing unlock - разблокировка (нужен OEM Unlock в ОС)', 'info');
+    termLog('fastboot -w / erase userdata - сброс /data из Fastboot (лечит CrashDump)', 'info');
+    termLog('fastboot flash recovery <img | vbmeta vbmeta.img> - прошивка раздела', 'info');
     termLog('fastboot flash boot <файл.img> - прошивка ядра (KernelSU)', 'info');
     termLog('fastboot reboot [recovery|bootloader] - перезагрузка', 'info');
-    termLog('adb devices - список устройств в OS / Recovery', 'info');
+    termLog('adb devices / adb logcat - статус и живой лог ядра/системы', 'info');
+    termLog('adb shell <cmd> - выполнить команду внутри телефона (getprop, id, dumpsys)', 'info');
+    termLog('adb sideload <файл.zip> - прямая прошивка ZIP в TWRP Sideload', 'info');
     termLog('adb push <файл> /sdcard/ - отправка скачанных файлов на телефон', 'info');
     termLog('cls / clear - очистить консоль', 'info');
     return;
@@ -4687,45 +5013,87 @@ function executePcCommand(cmd) {
 
     if (sub === 'devices') {
       termLog(`${GameState.serial}\tfastboot`, 'success');
-    } else if (sub === 'oem' && arg === 'unlock') {
+    } else if (sub === 'getvar') {
+      termLog(`(bootloader) version-bootloader: vayu-0.2.1-rel`, 'info');
+      termLog(`(bootloader) product: vayu`, 'info');
+      termLog(`(bootloader) current-slot: ${GameState.activeSlot || 'a'}`, 'info');
+      termLog(`(bootloader) slot-count: 2`, 'info');
+      termLog(`(bootloader) anti: 1`, 'info');
+      termLog(`(bootloader) secure: yes`, 'info');
+      termLog(`(bootloader) unlocked: ${GameState.bootloaderUnlocked ? 'yes' : 'no'}`, GameState.bootloaderUnlocked ? 'success' : 'warning');
+      termLog(`(bootloader) battery-voltage: ${GameState.batteryVoltage || 4180}mV`, 'info');
+      termLog(`(bootloader) partition-type:userdata: f2fs`, 'info');
+      termLog(`(bootloader) max-download-size: 0x30000000`, 'info');
+      termLog(`all: Done!`, 'success');
+    } else if (sub === 'oem' && arg === 'device-info') {
+      termLog(`(bootloader) Verity mode: ${GameState.vbmetaDisabled ? 'disabled' : 'enforcing'}`, 'info');
+      termLog(`(bootloader) Device unlocked: ${GameState.bootloaderUnlocked}`, 'info');
+      termLog(`(bootloader) Device critical unlocked: ${GameState.bootloaderUnlocked}`, 'info');
+      termLog(`(bootloader) Charger screen enabled: true`, 'info');
+      termLog(`OKAY [  0.008s]`, 'success');
+    } else if ((sub === 'oem' || sub === 'flashing') && arg === 'unlock') {
+      if (!GameState.oemUnlocking && !GameState.bootloaderUnlocked) {
+        sounds.errorTone();
+        termLog(`FAILED (remote: 'Flashing Unlock is not allowed')`, 'error');
+        termLog(`Включите «Заводская разблокировка (OEM)» в Настройках -> О телефоне (7 тапов) -> Для разработчиков!`, 'warning');
+        return;
+      }
+      if (GameState.bootloaderUnlocked) {
+        termLog(`(bootloader) Device already unlocked.`, 'info');
+        return;
+      }
       sounds.bootChime();
       GameState.bootloaderUnlocked = true;
+      GameState.romCleanInstalled = true;
+      GameState.modules.clear();
+      termLog('(bootloader) Verifying OEM unlock token...', 'info');
       termLog('(bootloader) Unlocking bootloader...', 'warning');
-      termLog('(bootloader) Erasing userdata partition...', 'warning');
+      termLog('Erasing \'userdata\' (security wipe)... OKAY [  2.814s]', 'warning');
       termLog('OKAY [  3.412s]', 'success');
-      termLog('finished. Загрузчик успешно разблокирован!', 'info');
+      termLog('finished. Загрузчик разблокирован, /data очищен!', 'info');
       setScreenState('FASTBOOT');
       checkQuest('unlock');
+    } else if (sub === '-w' || (sub === 'erase' && arg === 'userdata') || (sub === 'format' && arg === 'userdata')) {
+      GameState.romCleanInstalled = true;
+      GameState.modules.clear();
+      saveGameState();
+      termLog('Erasing \'userdata\'...', 'info');
+      termLog('CreateProcess failed fallback -> formatting f2fs partition...', 'info');
+      termLog('Erasing \'cache\'...', 'info');
+      termLog('OKAY [  1.940s]', 'success');
     } else if (sub === 'flash') {
+      if (!GameState.bootloaderUnlocked) {
+        sounds.errorTone();
+        termLog('FAILED (remote: Device is locked. Cannot flash unauthorized partitions!)', 'error');
+        termLog('Сначала включите OEM Unlock в системе и выполните: fastboot oem unlock', 'warning');
+        return;
+      }
       if (arg === 'recovery') {
-        if (!GameState.bootloaderUnlocked) {
-          sounds.errorTone();
-          termLog('FAILED (remote: Device is locked. Cannot flash unauthorized partitions!)', 'error');
-          termLog('Сначала разблокируйте загрузчик: fastboot oem unlock', 'warning');
-          return;
-        }
         const file = parts[3] || 'twrp_3.7.0.img';
         if (file.includes('orangefox')) {
           GameState.recoveryType = 'orangefox';
-          termLog(`Writing 'recovery' with OrangeFox Recovery R11.1...`, 'info');
+          termLog(`Sending 'recovery' (79872 KB)... OKAY [  1.810s]`, 'info');
+          termLog(`Writing 'recovery' (OrangeFox R11.1)...`, 'info');
         } else {
           GameState.recoveryType = 'twrp';
-          termLog(`Writing 'recovery' with TWRP 3.7.0...`, 'info');
+          termLog(`Sending 'recovery' (65536 KB)... OKAY [  1.420s]`, 'info');
+          termLog(`Writing 'recovery' (TWRP 3.7.0)...`, 'info');
         }
-        termLog('OKAY [  1.420s]', 'success');
+        termLog('OKAY [  0.640s]', 'success');
         GameState.recoveryInstalled = true;
         saveGameState();
         updatePcStatusUI();
         setScreenState('FASTBOOT');
         checkQuest('recovery');
+      } else if (arg === 'vbmeta') {
+        GameState.vbmetaDisabled = true;
+        saveGameState();
+        termLog(`Sending 'vbmeta' (8 KB)... OKAY [  0.012s]`, 'info');
+        termLog(`Rewriting vbmeta struct (--disable-verity --disable-verification)...`, 'info');
+        termLog('OKAY [  0.044s]', 'success');
       } else if (arg === 'boot') {
-        if (!GameState.bootloaderUnlocked) {
-          sounds.errorTone();
-          termLog('FAILED (remote: Device is locked. Unlock bootloader first!)', 'error');
-          return;
-        }
-        termLog(`Sending 'boot' (65536 KB)...`, 'info');
-        termLog(`Writing 'boot' with KernelSU patched kernel...`, 'info');
+        termLog(`Sending 'boot_${GameState.activeSlot || 'a'}' (65536 KB)...`, 'info');
+        termLog(`Writing 'boot_${GameState.activeSlot || 'a'}' with KernelSU patched kernel...`, 'info');
         termLog('OKAY [  1.120s]', 'success');
         GameState.kernel = 'ngk_ksu';
         GameState.kernelVersion = 'Linux 4.14.336-NGK-KernelSU';
@@ -4768,7 +5136,58 @@ function executePcCommand(cmd) {
     }
 
     if (sub === 'devices') {
-      termLog(`List of devices attached\n${GameState.serial}\tdevice`, 'success');
+      const modeTag = GameState.screenState === 'RECOVERY' ? (GameState.adbSideloadActive ? 'sideload' : 'recovery') : 'device';
+      termLog(`List of devices attached\n${GameState.serial}\t${modeTag}`, 'success');
+    } else if (sub === 'sideload') {
+      if (GameState.screenState !== 'RECOVERY' || !GameState.recoveryInstalled) {
+        sounds.errorTone();
+        termLog('adb: sideload connection failed: телефон должен быть в TWRP / OrangeFox (можно включить Advanced -> ADB Sideload)', 'error');
+        return;
+      }
+      const target = parts[2] || Array.from(GameState.pcDownloads).find(f => f.endsWith('.zip')) || '';
+      if (!target) {
+        termLog('Использование: adb sideload <файл.zip> (сначала скачайте ZIP во вкладке 4PDA / Ядра / Модули)', 'warning');
+        return;
+      }
+      termLog(`serving: '${target}' (~48%)...`, 'info');
+      termLog(`Total xfer: 1.00x`, 'success');
+      GameState.adbSideloadActive = false;
+      executeRecoveryFlash(target);
+    } else if (sub === 'logcat') {
+      const pi = getPlayIntegrityVerdicts();
+      termLog(`--------- beginning of main`, 'info');
+      termLog(`11-30 23:14:01.104  412  412 I SurfaceFlinger: Refresh rate=${GameState.displayRefreshRate}Hz mode=${GameState.displayColorMode}`, 'info');
+      termLog(`11-30 23:14:01.388  890  912 I thermal-engine: CPU=${GameState.cpuTemp.toFixed(1)}C throttled=${GameState.thermalThrottled} bat=${Math.round(GameState.battery)}%`, GameState.thermalThrottled ? 'warning' : 'info');
+      termLog(`11-30 23:14:01.640  114  114 ${pi.rootConflict ? 'E' : 'I'} RootDaemon: ksu=${GameState.ksuWorking} magisk=${GameState.magiskInstalled} selinux=${GameState.selinuxMode}`, pi.rootConflict ? 'error' : 'info');
+      termLog(`11-30 23:14:02.012 1840 1902 ${pi.device ? 'I' : 'W'} PlayIntegrity: BASIC=${pi.basic} DEVICE=${pi.device} STRONG=${pi.strong}`, pi.device ? 'success' : 'warning');
+    } else if (sub === 'shell') {
+      const shCmd = parts.slice(2).join(' ');
+      if (!shCmd) {
+        termLog(`vayu:/ ${GameState.ksuWorking || GameState.magiskInstalled ? '#' : '$'} (передайте команду: adb shell getprop / id / dumpsys battery / wm density 440)`, 'info');
+      } else if (shCmd.startsWith('getprop')) {
+        Object.keys(GameState.buildProp).forEach(k => termLog(`[${k}]: [${GameState.buildProp[k]}]`, 'info'));
+        termLog(`[ro.boot.verifiedbootstate]: [${GameState.bootloaderUnlocked ? 'orange' : 'green'}]`, 'info');
+      } else if (shCmd.startsWith('dumpsys battery')) {
+        termLog(`  USB powered: ${GameState.usbConnected}`, 'info');
+        termLog(`  level: ${Math.round(GameState.battery)}`, 'info');
+        termLog(`  voltage: ${GameState.batteryVoltage || 4180}`, 'info');
+        termLog(`  temperature: ${Math.round(GameState.cpuTemp * 10)}`, 'info');
+      } else if (shCmd.startsWith('wm density')) {
+        const val = parseInt(shCmd.split(/\s+/)[2], 10);
+        if (val >= 280 && val <= 600) {
+          GameState.dpiScale = val;
+          saveGameState();
+          termLog(`Override density: ${val} dpi`, 'success');
+        } else {
+          termLog(`Physical density: 395 | Override: ${GameState.dpiScale}`, 'info');
+        }
+      } else if (shCmd === 'uname -a' || shCmd === 'uname') {
+        termLog(`Linux localhost ${GameState.kernelVersion} #1 SMP PREEMPT aarch64`, 'info');
+      } else if (shCmd === 'id') {
+        termLog(GameState.ksuWorking || GameState.magiskInstalled ? 'uid=0(root) gid=0(root) context=u:r:su:s0' : 'uid=2000(shell) gid=2000(shell)', 'info');
+      } else {
+        termLog(`shell: executed '${shCmd}' (exit 0)`, 'info');
+      }
     } else if (sub === 'push') {
       const f = parts[2] || 'files';
       if (GameState.pcDownloads.size === 0) {
@@ -4790,18 +5209,39 @@ function executePcCommand(cmd) {
   }
 }
 
-// --- 4PDA FORUM DOWNLOADS ---
+// --- 4PDA FORUM DOWNLOADS (REALISTIC FILE SIZES & STREAM PROGRESS) ---
 function bindForumDownloads() {
   document.querySelectorAll('.btn-download').forEach(btn => {
+    const file = btn.dataset.file;
+    const descEl = btn.parentElement?.querySelector('.dl-desc span');
+    if (descEl && file && !descEl.textContent.includes('•')) {
+      descEl.textContent += ` • ${formatFileSize(file)}`;
+    }
+
     btn.addEventListener('click', () => {
-      const file = btn.dataset.file;
+      if (btn.dataset.downloading === '1' || GameState.pcDownloads.has(file)) return;
       sounds.click();
-      GameState.pcDownloads.add(file);
-      GameState.phoneStorage.add(file);
-      saveGameState();
-      btn.textContent = '✓ Скачано';
-      btn.classList.add('downloaded');
-      termLog(`4PDA: Загружен файл [${file}] в /sdcard/`, 'info');
+      const sizeMb = FILE_SIZES_MB[file] ?? 24;
+      const totalMs = Math.min(1800, Math.max(450, sizeMb * 0.7));
+      const startTime = Date.now();
+      btn.dataset.downloading = '1';
+      btn.disabled = true;
+
+      const timer = setInterval(() => {
+        const pct = Math.min(100, Math.round(((Date.now() - startTime) / totalMs) * 100));
+        btn.textContent = `${pct}%`;
+        if (pct >= 100) {
+          clearInterval(timer);
+          delete btn.dataset.downloading;
+          btn.disabled = false;
+          GameState.pcDownloads.add(file);
+          GameState.phoneStorage.add(file);
+          saveGameState();
+          btn.textContent = '✓ Скачано';
+          btn.classList.add('downloaded');
+          termLog(`4PDA: Загружен [${file}] (${formatFileSize(file)}) -> /sdcard/`, 'info');
+        }
+      }, 90);
     });
   });
 }
